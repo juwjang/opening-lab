@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Opening catalog",
+  "type": "object",
+  "required": ["schemaVersion", "openings"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "openings": { "type": "array", "items": { "type": "object", "required": ["openingId", "name", "eco", "stage", "lines"], "properties": { "openingId": { "type": "string", "minLength": 1 }, "name": { "type": "string" }, "eco": { "type": "string" }, "stage": { "enum": ["기초", "초급", "중급", "고급", "전문"] }, "lines": { "type": "array", "items": { "type": "object", "required": ["lineId", "title", "moves"], "properties": { "lineId": { "type": "string", "minLength": 1 }, "title": { "type": "string" }, "moves": { "type": "array", "items": { "type": "string", "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$" } } } } } } } }
+  }
+}

@@ -1,0 +1,261 @@
+*{box-sizing:border-box}body{margin:0;min-width:300px}button{font:inherit;cursor:pointer}button:focus-visible{outline:3px solid #f6cc70;outline-offset:2px}.app-shell{max-width:1280px;margin:auto;padding:28px 36px 45px}.app-header{display:flex;align-items:center;justify-content:space-between;padding-bottom:25px;border-bottom:1px solid var(--line)}.brand-lockup{display:flex;align-items:center;gap:12px}.brand-mark{display:grid;place-items:center;background:#b6c99e;color:#1c241c;border-radius:11px;width:44px;height:44px;font-size:30px}.eyebrow{margin:0 0 5px;color:var(--accent);font-size:10px;letter-spacing:.13em;font-weight:750}.app-header h1{font-size:20px;margin:0}.header-note,.helper-text{font-size:12px;color:var(--muted)}.practice-layout{display:grid;grid-template-columns:minmax(0,700px) minmax(260px,360px);gap:38px;justify-content:center;padding-top:35px}.board-heading,.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px}.board-heading{margin-bottom:18px}.board-heading h2,.panel-card h2{margin:0;font-size:19px}.mode-pill{border:1px solid #404a3b;border-radius:20px;padding:6px 10px;color:#c9d6b7;font-size:11px;white-space:nowrap}.board-frame{display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto 22px;max-width:680px}.rank-labels{display:grid;grid-template-rows:repeat(8,1fr);grid-column:1;grid-row:1}.file-labels{display:grid;grid-template-columns:repeat(8,1fr);grid-column:2;grid-row:2}.rank-labels span,.file-labels span{display:grid;place-items:center;color:#9ca49a;font-size:11px}.board-footer{display:flex;justify-content:space-between;gap:10px;padding:10px 0 0 22px}.turn-indicator{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}.turn-dot{width:9px;height:9px;background:#bfd6a4;border-radius:50%}.side-panel{display:flex;flex-direction:column;gap:16px}.panel-card{background:var(--panel);border:1px solid #363c43;border-radius:13px;padding:20px}.panel-title{margin-bottom:18px}.move-count{font-size:12px;color:var(--muted)}.move-list{list-style:none;padding:0;margin:0;min-height:160px;max-height:280px;overflow:auto}.move-list li:not(.empty-moves){display:grid;grid-template-columns:35px 1fr 1fr;padding:9px 6px;font-size:14px;border-bottom:1px solid #313740}.move-number,.empty-moves{color:#92999f}.empty-moves{font-size:13px;padding:18px 0}.move-actions{display:flex;gap:8px;margin-top:15px}.secondary-button,.text-button{border-radius:8px;padding:10px 12px;background:#2d343b;color:#eee;border:1px solid #434b51}.text-button{background:transparent;border-color:transparent;color:#b4b9b9}.secondary-button:disabled{opacity:.45;cursor:default}.feedback-card p:not(.eyebrow){color:var(--muted);font-size:13px;line-height:1.7}.board-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.training-card label{display:block;color:var(--muted);font-size:12px;margin:14px 0 6px}.training-card select{width:100%;padding:10px;border:1px solid #465047;border-radius:8px;color:#f2f1eb;background:#171b20}.primary-button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:8px;background:var(--accent);font-weight:700;color:#1c241c}.training-message{font-size:12px;line-height:1.6;color:#cbd4c4}.training-actions[hidden]{display:none}@media(max-width:850px){.app-shell{padding:22px 18px}.practice-layout{grid-template-columns:minmax(0,680px);gap:22px}.side-panel{display:grid;grid-template-columns:1fr 1fr}.header-note{display:none}}@media(max-width:560px){.side-panel{grid-template-columns:1fr}.helper-text{display:none}.board-heading h2{font-size:16px}.mode-pill{font-size:10px}.app-shell{padding:16px 10px}}
+.backup-message,.storage-message,.progress-summary,.ai-message{color:var(--muted);font-size:12px;line-height:1.6}.backup-actions{display:flex;flex-wrap:wrap;gap:6px}
+.training-card input{width:100%;padding:10px;border:1px solid #465047;border-radius:8px;color:#f2f1eb;background:#171b20}.opening-results,.pgn-message{color:var(--muted);font-size:11px;line-height:1.5}.feedback-card .move-evaluation{font-size:16px!important;font-weight:750;color:#e8eddc!important}.feedback-card .evaluation-detail{font-size:11px!important}
+.opening-lesson-panel{margin-top:16px;padding:13px 14px;border:1px solid #394537;border-radius:10px;background:linear-gradient(145deg,#252c24,#20252a)}.opening-lesson-panel .eyebrow{margin-bottom:8px}.opening-lesson{margin:0;color:#d7dfcc;font-size:12px;line-height:1.75;white-space:pre-line}.training-message{white-space:pre-line}
+
+/* Three-column learning workspace: opening controls and evaluation stay together. */
+.app-shell{max-width:1600px}
+.practice-layout{grid-template-columns:minmax(245px,280px) minmax(380px,1fr) minmax(240px,290px);gap:20px;align-items:start;justify-content:stretch}
+.training-column,.side-panel{display:flex;flex-direction:column;gap:16px;min-width:0}
+.board-column{min-width:0}
+.board-heading{align-items:flex-start}
+.board-heading-copy{min-width:0}
+.board-heading-copy h2{margin:0 0 8px;font-size:19px}
+.board-heading-copy .mode-pill{display:inline-block}
+.coach-feedback{display:flex;align-items:flex-start;gap:11px;width:min(100%,310px);padding:13px 14px;border:1px solid #47504a;border-radius:12px;background:#242a27;box-shadow:0 8px 24px #0002}
+.coach-icon{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#b6c99e;color:#1b241b;font-size:19px;font-weight:800}
+.coach-copy-wrap{min-width:0}
+.coach-title{display:block;margin:1px 0 4px;font-size:13px;line-height:1.35;color:#f2f1eb}
+.coach-copy{margin:0;color:#cbd1c9;font-size:11px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.coach-feedback[data-state="wrong"]{border-color:#9c4845;background:linear-gradient(145deg,#422b2d,#2b2529)}
+.coach-feedback[data-state="wrong"] .coach-icon{background:#e35b56;color:#fff}
+.coach-feedback[data-state="correct"]{border-color:#668b4e;background:linear-gradient(145deg,#2b3828,#252b26)}
+.coach-feedback[data-state="correct"] .coach-icon{background:#9bc96d;color:#172012}
+.coach-feedback[data-state="hint"]{border-color:color-mix(in srgb,rgb(105 226 195) 45%,#242a27);background:linear-gradient(145deg,color-mix(in srgb,rgb(105 226 195) 16%,#242a27),#252a29)}
+.coach-feedback[data-state="hint"] .coach-icon{background:rgb(105 226 195);color:#10261f}
+.coach-feedback[data-state="alternative"]{border-color:color-mix(in srgb,var(--cue-alternative) 60%,#242a27);background:linear-gradient(145deg,color-mix(in srgb,var(--cue-alternative) 18%,#242a27),#282722)}
+.coach-feedback[data-state="alternative"] .coach-icon{background:var(--cue-alternative);color:var(--cue-alternative-ink);font-size:15px}
+.coach-feedback[data-state="good"]{border-color:var(--cue-good);background:linear-gradient(145deg,color-mix(in srgb,var(--cue-good) 22%,#242a27),#26292c)}
+.coach-feedback[data-state="good"] .coach-icon{background:var(--cue-good);color:var(--cue-good-ink)}
+.coach-icon svg{width:70%;height:70%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.training-actions{display:grid;gap:5px;margin-top:8px}
+.training-actions .secondary-button,.training-actions .text-button{width:100%;text-align:center}
+.drill-actions{display:grid;gap:5px;margin-top:8px}
+.drill-actions[hidden],.drill-actions button[hidden]{display:none}
+.drill-actions button{width:100%;text-align:center}
+.completion-actions{display:grid;gap:7px;margin-top:8px;padding:10px;border:1px solid #526b45;border-radius:9px;background:#252e25}
+.completion-actions[hidden]{display:none}
+.completion-status{margin:0;color:#d9e3d1;font-size:11px;line-height:1.55;white-space:pre-line}
+.completion-actions button{width:100%;text-align:center;white-space:normal}
+.feedback-card{margin:0}
+.feedback-card .move-evaluation{line-height:1.5}
+.opening-lesson-panel{overflow-wrap:anywhere}
+.board-footer{flex-wrap:wrap}
+.helper-text{line-height:1.5}
+@media(max-width:1120px){
+  .app-shell{padding-left:24px;padding-right:24px}
+  .practice-layout{grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:18px}
+  .side-panel{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@media(max-width:760px){
+  .app-shell{padding:20px 16px 32px}
+  .practice-layout{grid-template-columns:minmax(0,1fr);gap:18px;padding-top:22px}
+  .training-column{grid-row:1}
+  .board-column{grid-row:2}
+  .side-panel{grid-row:3}
+  .board-heading{flex-wrap:wrap}
+  .coach-feedback{width:100%;max-width:none}
+  .board-frame{width:min(100%,680px);margin-inline:auto}
+  .board-footer{width:min(100%,680px);margin-inline:auto}
+}
+@media(max-width:560px){
+  .side-panel{grid-template-columns:minmax(0,1fr)}
+  .board-heading-copy h2{font-size:17px}
+}
+
+/* Full-width opening selector at the top; evaluation remains in the left rail. */
+.opening-practice-card{grid-column:1/-1;display:grid;gap:14px;padding:18px 20px}
+.opening-practice-header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.opening-practice-header h2{margin:0;font-size:18px}
+.opening-practice-header .eyebrow{margin-bottom:4px}
+.opening-practice-header .progress-summary{margin:0;text-align:right;font-size:12px}
+.opening-practice-controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.practice-field{min-width:0}
+.practice-field label{margin:0 0 6px;font-size:11px}
+.practice-field select,.practice-field input{min-width:0;height:39px;padding:8px 9px;font-size:12px}
+.practice-field input{width:100%;border:1px solid #465047;border-radius:8px;color:#f2f1eb;background:#171b20}
+.practice-field .opening-results{margin:5px 0 0;min-height:0;font-size:10px;line-height:1.35}
+.opening-practice-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,270px);gap:14px;align-items:stretch}
+.opening-practice-lower .opening-lesson-panel{margin:0}
+.opening-practice-actions{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.opening-practice-actions .storage-message{margin:0;font-size:10px}
+.opening-practice-actions .storage-message:empty{display:none}
+.opening-practice-actions .primary-button{width:100%;margin:0}
+.opening-practice-actions .training-actions{margin:0}
+.feedback-card .hint-button{margin-top:6px;width:100%}
+@media(max-width:1120px){
+  .opening-practice-controls{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .opening-practice-lower{grid-template-columns:minmax(0,1fr) minmax(210px,250px)}
+}
+@media(max-width:760px){
+  .opening-practice-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .opening-practice-card{grid-column:1/-1}
+  .training-column,.board-column,.side-panel{grid-row:auto}
+}
+@media(max-width:520px){
+  .opening-practice-controls,.opening-practice-lower{grid-template-columns:minmax(0,1fr)}
+  .opening-practice-header{align-items:flex-start;flex-direction:column;gap:8px}
+  .opening-practice-header .progress-summary{text-align:left}
+  .opening-practice-card{padding:16px}
+}
+
+/* Board-first learning workspace: review and opening controls left, moves and lesson right. */
+.app-shell{max-width:1900px;padding:18px 24px 28px;overflow-anchor:none}
+.app-header{padding-bottom:14px}
+.practice-layout{grid-template-columns:66px minmax(195px,225px) minmax(0,1fr) minmax(195px,225px);gap:14px;justify-content:stretch;align-items:start;padding-top:14px}
+.left-menu{grid-column:1;grid-row:1 / span 3;position:sticky;top:18px;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #343a40;border-radius:13px;background:#20242b}
+.menu-entry{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;padding:8px 9px;border:0;border-radius:9px;background:transparent;color:#e3e6e6;text-align:left;font-size:12px;transition:background 130ms ease,color 130ms ease}
+.menu-entry:hover,.menu-entry[aria-expanded="true"]{background:#30383d;color:#fff}
+.menu-icon{display:grid;place-items:center;flex:0 0 24px;font-size:18px;line-height:1}
+.menu-label{min-width:0}
+.training-column,.side-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.training-column{grid-column:2;grid-row:1}
+.feedback-card{margin:0;padding:16px}
+.feedback-card h2{margin-bottom:10px}
+.feedback-card p:not(.eyebrow){font-size:12px;line-height:1.55}
+.feedback-card .hint-button{width:100%;margin-top:4px}
+.opening-practice-card{grid-column:auto;display:grid;gap:12px;padding:14px}
+.opening-practice-header{align-items:flex-start;flex-direction:column;gap:6px}
+.opening-practice-header h2{font-size:16px}
+.opening-practice-header .progress-summary{text-align:left;font-size:11px}
+.opening-practice-controls{grid-template-columns:minmax(0,1fr);gap:8px}
+.practice-field label{margin-bottom:4px;font-size:11px}
+.practice-field select,.practice-field input{width:100%;min-width:0;height:36px;padding:7px 8px;font-size:11px}
+.practice-field .opening-results{margin:4px 0 0;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.opening-practice-actions{display:flex;flex-direction:column;gap:6px}
+.opening-practice-actions .storage-message{margin:0;font-size:10px;line-height:1.4}
+.opening-practice-actions .primary-button{width:100%;margin:0;padding:10px;font-size:12px}
+.opening-practice-actions .training-actions{margin:0}
+.opening-practice-actions .training-actions button{width:100%;text-align:center}
+.board-column{grid-column:3;grid-row:1;min-width:0}
+.board-heading{justify-content:flex-end;margin:0 0 8px;min-height:0}
+.coach-feedback{width:min(100%,330px);padding:9px 11px;gap:8px}
+.coach-icon{flex-basis:26px;width:26px;height:26px;font-size:16px}
+.board-frame{width:min(100%,calc(100dvh - 160px));max-width:none;margin-inline:auto}
+.board-footer{width:min(100%,920px);margin-inline:auto;padding-top:8px}
+.side-panel{grid-column:4;grid-row:1;display:flex;gap:12px}
+.moves-card{position:sticky;top:18px;padding:16px}
+.moves-card .panel-title{margin-bottom:10px}
+.move-list{min-height:120px;max-height:250px}
+.move-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.move-actions button{min-width:0;padding:8px 4px;font-size:11px;white-space:nowrap}
+.opening-lesson-panel{margin:0;padding:16px}
+.opening-lesson-panel .eyebrow{margin-bottom:8px}
+.opening-lesson{margin:0;font-size:12px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+.feature-dialog{position:fixed;inset:0;margin:auto;width:min(520px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);padding:0;overflow:visible;border:0;background:transparent;color:#f2f1eb}
+.feature-dialog::backdrop{background:rgb(8 10 12 / 76%);backdrop-filter:blur(4px)}
+.feature-dialog>.panel-card{width:100%;max-height:calc(100dvh - 32px);overflow:auto;padding:24px;background:linear-gradient(155deg,#242a30,#1d2127);box-shadow:0 24px 80px #0008}
+.feature-dialog .panel-card h2{padding-right:40px}
+.dialog-close{position:absolute;z-index:2;top:9px;right:9px;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #50575d;border-radius:50%;background:#30383d;color:#f2f1eb;font-size:25px;line-height:1}
+.dialog-close:hover{background:#46504e}
+.feature-dialog .backup-actions{gap:8px}
+.feature-dialog .backup-actions button{flex:1 1 auto}
+@media(max-width:1350px) and (min-width:1121px){
+  .app-shell{padding-left:20px;padding-right:20px}
+  .practice-layout{grid-template-columns:58px minmax(185px,200px) minmax(0,1fr) minmax(180px,195px);gap:11px}
+  .left-menu{padding:5px}
+  .menu-entry{flex-direction:column;justify-content:center;gap:4px;padding:8px 3px;font-size:10px;text-align:center}
+  .menu-icon{flex-basis:auto;font-size:19px}
+  .menu-label{display:block;max-width:100%;line-height:1.2;overflow-wrap:anywhere}
+}
+@media(max-width:1120px) and (min-width:761px){
+  .app-shell{padding-left:20px;padding-right:20px}
+  .practice-layout{grid-template-columns:62px repeat(2,minmax(0,1fr));gap:12px;padding-top:12px}
+  .left-menu{grid-column:1;grid-row:1 / span 2}
+  .menu-entry{flex-direction:column;justify-content:center;min-height:54px;gap:4px;padding:6px 3px;font-size:9px;text-align:center}
+  .menu-icon{flex-basis:auto;font-size:18px}
+  .menu-label{display:block;line-height:1.2;word-break:keep-all;text-align:center}
+  .board-column{grid-column:2 / -1;grid-row:1}
+  .board-frame{width:min(100%,calc(100dvh - 160px))}
+  .training-column{grid-column:2;grid-row:2}
+  .side-panel{grid-column:3;grid-row:2}
+  .moves-card{position:static}
+}
+@media(max-width:760px){
+  .app-shell{padding:16px 14px 28px}
+  .practice-layout{grid-template-columns:minmax(0,1fr);gap:14px;padding-top:14px}
+  .left-menu{position:static;grid-column:1;grid-row:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px}
+  .menu-entry{flex-direction:column;justify-content:center;min-height:54px;gap:4px;padding:7px 3px;font-size:10px;text-align:center}
+  .menu-icon{flex-basis:auto;font-size:19px}
+  .menu-label{display:block;line-height:1.2;word-break:keep-all}
+  .board-column{grid-column:1;grid-row:2}
+  .board-frame{width:min(100%,calc(100svh - 230px),920px)}
+  .training-column{grid-column:1;grid-row:3}
+  .side-panel{grid-column:1;grid-row:4;display:grid;grid-template-columns:minmax(0,1fr)}
+  .coach-feedback{width:min(100%,420px)}
+  .training-column,.side-panel{gap:10px}
+}
+@media(max-width:520px){
+  .left-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .menu-entry{flex-direction:row;justify-content:flex-start;min-height:44px;gap:8px;padding:7px 9px;text-align:left;font-size:11px}
+  .menu-icon{flex:0 0 22px;font-size:18px}
+  .opening-practice-controls{grid-template-columns:minmax(0,1fr)}
+  .feature-dialog{width:calc(100vw - 20px);max-width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}
+  .feature-dialog>.panel-card{max-height:calc(100dvh - 20px);padding:20px 16px}
+}
+
+/* Keep the board anchored while feedback changes between moves. */
+.app-shell{overflow-anchor:none}
+
+/* Keep move feedback in the review panel while leaving the board header clear. */
+.review-coach{width:100%;max-width:none;margin:10px 0;padding:8px 10px;gap:8px;box-shadow:none}
+.review-coach[hidden]{display:none}
+.review-coach .coach-icon{flex-basis:24px;width:24px;height:24px;font-size:15px}
+.review-coach .coach-title{font-size:13px}
+.review-coach .coach-copy{font-size:12.5px;line-height:1.65}
+
+/* Stack sidebar labels under their icons and give the review rail more room. */
+@media(min-width:1351px){
+  .practice-layout{grid-template-columns:104px minmax(250px,290px) minmax(0,1fr) minmax(260px,320px);column-gap:20px}
+  .left-menu{width:104px}
+  .menu-entry{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:7px 4px;text-align:center;font-size:10px}
+  .menu-icon{flex-basis:auto;font-size:19px}
+  .menu-label{width:100%;font-size:10px;line-height:1.2;white-space:nowrap}
+}
+@media(max-width:1350px) and (min-width:1121px){
+  .practice-layout{grid-template-columns:82px minmax(225px,250px) minmax(0,1fr) minmax(230px,260px);column-gap:14px}
+  .left-menu{width:82px}
+  .menu-entry{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:7px 3px;text-align:center;font-size:9px}
+  .menu-icon{flex-basis:auto;font-size:18px}
+  .menu-label{width:100%;font-size:9px;line-height:1.2;overflow-wrap:anywhere;text-align:center}
+}
+@media(max-width:1120px) and (min-width:761px){
+  .practice-layout{grid-template-columns:78px repeat(2,minmax(0,1fr));column-gap:16px}
+  .left-menu{width:78px}
+  .menu-entry{flex-direction:column;justify-content:center;min-height:62px;gap:4px;padding:6px 3px;font-size:9px;text-align:center}
+  .menu-icon{flex-basis:auto;font-size:18px}
+  .menu-label{width:100%;display:block;font-size:9px;line-height:1.2;word-break:keep-all;text-align:center}
+}
+@media(max-width:760px){
+  .menu-entry{flex-direction:column;justify-content:center;min-height:54px;gap:4px;padding:7px 3px;text-align:center}
+  .menu-label{width:100%;line-height:1.2;word-break:keep-all}
+}
+
+/* Lesson mode: practice-mode toggle, lesson list, and step completion bar. */
+.mode-toggle{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:9px;background:#171b20;justify-self:start}
+.mode-toggle button{padding:7px 14px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:12px;font-weight:700}
+.mode-toggle button[aria-pressed="true"]{background:var(--accent);color:#1c241c}
+.lesson-field[hidden],.line-field[hidden],.start-training[hidden],.lesson-completion[hidden],.next-lesson-step[hidden]{display:none}
+.lesson-field .field-label{display:block;margin:0 0 6px;color:var(--muted);font-size:11px}
+.endgame-card{display:grid;gap:6px}
+.endgame-card .lesson-entry{width:100%;padding:8px 10px;text-align:left;font-size:12px;white-space:normal;line-height:1.5}
+.endgame-card .endgame-group{margin:10px 0 0;font-size:13px}
+.puzzle-card{display:grid;gap:6px}
+.puzzle-card .puzzle-list{display:grid;gap:6px}
+.puzzle-card .puzzle-pack{display:grid;gap:6px;margin-top:12px}
+.puzzle-card .puzzle-pack h3{margin:0;font-size:14px}
+.puzzle-card .puzzle-pack p{margin:0;font-size:12px}
+.puzzle-card .lesson-entry{width:100%;padding:8px 10px;text-align:left;font-size:12px;white-space:normal;line-height:1.5}
+.puzzle-actions{display:grid;gap:5px;margin-top:8px}
+.puzzle-actions[hidden],.puzzle-actions button[hidden]{display:none}
+.puzzle-actions button{width:100%;text-align:center}
+.completion-status{white-space:pre-line}
+.lesson-completion{display:grid;gap:7px}
+.lesson-progress{width:100%;height:8px;accent-color:var(--accent)}
+.feature-dialog.game-review-dialog{width:min(900px,calc(100vw - 32px))}
+.game-review-games{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:60dvh;overflow:auto}
+.game-review-game{width:100%;text-align:left}
+.game-review-notice{margin:0 0 12px;padding:9px 12px;border-radius:8px;background:#2d343b;font-size:13px;line-height:1.5}
+.game-review-progress{height:10px;border-radius:5px;background:#171b20;overflow:hidden;margin:14px 0 8px}
+.game-review-progress span{display:block;height:100%;background:var(--accent)}
+.feature-dialog [aria-pressed="true"][data-filter]{border-color:var(--accent)}

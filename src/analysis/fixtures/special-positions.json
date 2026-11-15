@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "notes": "실제 합법 포지션을 Stockfish 19 Lite 단일 스레드 깊이 10으로 확인한 예시. 점수는 수를 두는 사람의 관점으로 통일했다. 엔진 평가와 앱 판정 규칙은 Chess.com과 다를 수 있다.",
+  "positions": [
+    {
+      "id": "opera-queen-sacrifice",
+      "origin": "1858 오페라 하우스 대국, 16.Qb8+ 직전",
+      "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+      "move": "b3b8", "bestMove": "b3b8", "bestScore": { "type": "mate", "value": 2 },
+      "playedScore": { "type": "mate", "value": 1 }, "playedPv": ["d7b8", "d1d8"],
+      "secondBestScore": { "type": "cp", "value": 412 }, "expected": "Brilliant",
+      "explanation": "퀸 희생 뒤 Nxb8 Rd8#이며, 두 번째 후보도 큰 손실을 피하므로 Forced로 단정하지 않는다."
+    },
+    {
+      "id": "single-legal-king-move",
+      "origin": "직접 구성한 단일 합법 수 포지션",
+      "fen": "7k/8/6K1/8/8/8/8/8 b - - 0 1",
+      "move": "h8g8", "bestMove": "h8g8", "bestScore": { "type": "cp", "value": 0 },
+      "playedScore": { "type": "cp", "value": 0 }, "playedPv": [], "expected": "Best", "forced": true,
+      "explanation": "흑의 합법 수가 Kg8 하나다. 기물 부족 무승부 포지션이라는 점도 유지한다."
+    },
+    {
+      "id": "capture-hanging-queen",
+      "origin": "직접 구성한 상대의 퀸 실수 포지션",
+      "fen": "q3k3/8/8/8/8/8/8/R3K3 w Q - 1 2",
+      "previousFen": "1q2k3/8/8/8/8/8/8/R3K3 b Q - 0 1",
+      "move": "a1a8", "bestMove": "a1a8", "bestScore": { "type": "cp", "value": 521 },
+      "playedScore": { "type": "cp", "value": 516 }, "previousScore": { "type": "cp", "value": -633 },
+      "playedPv": ["e8d7", "e1e2", "d7e7"], "expected": "Great",
+      "explanation": "상대가 놓친 퀸을 잡아 열세에서 우세로 바꾼다. 이전 점수는 백 관점이다."
+    },
+    {
+      "id": "miss-hanging-queen",
+      "origin": "직접 구성한 상대의 퀸 실수 포지션",
+      "fen": "q3k3/8/8/8/8/8/8/R3K3 w Q - 1 2",
+      "previousFen": "1q2k3/8/8/8/8/8/8/R3K3 b Q - 0 1",
+      "move": "e1d2", "bestMove": "a1a8", "bestScore": { "type": "cp", "value": 521 },
+      "playedScore": { "type": "cp", "value": -632 }, "previousScore": { "type": "cp", "value": -633 },
+      "playedPv": ["a8a1", "d2d3"], "expected": "Miss",
+      "explanation": "Rxa8+로 퀸을 잡는 기회를 Kd2로 놓친다."
+    }
+  ]
+}
