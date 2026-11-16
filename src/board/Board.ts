@@ -143,6 +143,8 @@ export class Board {
   private legalTargets = new Set<Square>();
   private boardCue: BoardCue[] = [];
   private dragging: Square | null = null;
+  /** True while a drag-and-drop move is applied: the user already carried the piece, so no slide animation. */
+  private droppedByDrag = false;
   private userMarks: UserMark[] = [];
   private userMarksFen = "";
   private markStart: Square | null = null;
@@ -153,6 +155,10 @@ export class Board {
   private training: { openingId: string; line: OpeningLine; side: TrainingSide; index: number; floor?: number; offLine: boolean; offLineFen?: string; offLineReplyPlayed?: boolean; usedHint: boolean; lesson?: LessonState } | null = null;
   private opponentMoveTimer: number | null = null;
   private mateShownFen: string | null = null;
+  /** Per-square markup of the last full/patched render; renderPosition only touches squares whose markup changed. */
+  private cellHtml: string[] = [];
+  private cellKey = "";
+  private movesHtml = "";
   private mateUntil = 0;
   private mateTimer: number | null = null;
   private opponentMoveGeneration = 0;
@@ -254,6 +260,7 @@ export class Board {
     this.boardElement = this.root.querySelector<HTMLDivElement>(".chess-board")!;
     this.statusElement = this.root.querySelector<HTMLDivElement>(".board-status")!;
     this.wireUserMarks();
+    this.wireBoardInput();
     this.movesElement = this.root.querySelector<HTMLOListElement>(".move-list")!;
     const reviewCard = document.createElement("section");
     reviewCard.className = "panel-card review-card";
@@ -873,11 +880,13 @@ export class Board {
     const shownFiles = flipped ? [...files].reverse() : files;
     rankLabels.innerHTML = shownRanks.map((rank) => `<span>${rank}</span>`).join("");
     fileLabels.innerHTML = shownFiles.map((file) => `<span>${file}</span>`).join("");
+    // chess.js recomputes board()/history() on every call: read them once per render, not once per square.
+    const board = this.game.board, last = this.game.lastMove, turn = this.game.turn;
     const cells: string[] = [];
     for (let row = 0; row < 8; row += 1) {
       for (let col = 0; col < 8; col += 1) {
         const square = `${shownFiles[col]}${shownRanks[row]}` as Square;
-        const piece = this.pieceAt(square);
+        const piece = board[8 - Number(square[1])][square.charCodeAt(0) - 97];
         const occupied = piece
           ? `<img class="piece-image" draggable="false" src="${pieceImage(piece.color, piece.type)}" alt="${pieceName(piece)}"/>`
           : "";
@@ -887,57 +896,32 @@ export class Board {
           : "";
         const selected = square === this.selected ? " is-selected" : "";
         const target = this.legalTargets.has(square) ? " is-legal-target" : "";
-        const lastMove = this.isLastMoveSquare(square) ? " is-last-move" : "";
+        const lastMove = last && (last.from === square || last.to === square) ? " is-last-move" : "";
         const cuesHere = this.boardCue.filter((cue) => cue.kind === "hint" ? cue.from === square : cue.from === square || cue.to === square);
         const cueClasses = cuesHere.map((cue) => ` is-cue-${cue.kind}${cue.from === square ? " is-cue-source" : ""}${cue.kind !== "hint" && cue.to === square ? " is-cue-target" : ""}`).join("");
         const markerCue = this.boardCue.find((cue) => cue.to === square && MARKER_ICONS[cue.kind]);
         const badge = markerCue ? `<span class="square-feedback-marker" aria-hidden="true">${MARKER_ICONS[markerCue.kind]}</span>` : "";
-        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" draggable="${Boolean(piece && piece.color === this.game.turn)}">${occupied}${hintTint}${badge}</button>`);
+        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" draggable="${Boolean(piece && piece.color === turn)}">${occupied}${hintTint}${badge}</button>`);
       }
     }
     // Any position change (move, undo, reset, lesson/training start) drops the user's marks.
     if (this.userMarksFen !== this.game.fen) { this.userMarks = []; this.userMarksFen = this.game.fen; }
-    this.boardElement.innerHTML = `${cells.join("")}${this.boardCueSvg(shownFiles, shownRanks)}${this.userMarksSvg(shownFiles, shownRanks)}`;
+    const overlays = `${this.boardCueSvg(shownFiles, shownRanks)}${this.userMarksSvg(shownFiles, shownRanks)}`;
+    const key = `${shownFiles.join("")}${shownRanks.join("")}`;
+    const squares = this.boardElement.querySelectorAll<HTMLElement>(".board-square");
+    // Checkmate marks and drag highlights edit squares in place, so those states always rebuild everything.
+    if (key === this.cellKey && squares.length === 64 && !this.game.isGameOver) {
+      cells.forEach((html, i) => {
+        if (html !== this.cellHtml[i]) squares[i].outerHTML = html;
+      });
+      this.boardElement.querySelectorAll(".board-annotation").forEach((el) => el.remove());
+      this.boardElement.insertAdjacentHTML("beforeend", overlays);
+    } else {
+      this.boardElement.innerHTML = `${cells.join("")}${overlays}`;
+    }
+    this.cellHtml = cells;
+    this.cellKey = this.game.isGameOver ? "" : key;
     this.renderCheckmateEffect(shownFiles, shownRanks);
-    this.boardElement.querySelectorAll<HTMLButtonElement>(".board-square").forEach((cell) => {
-      cell.addEventListener("click", () => this.handleSquareClick(cell.dataset.square as Square));
-      cell.addEventListener("dragstart", (event) => {
-        if (this.inputLocked) { event.preventDefault(); return; }
-        const from = cell.dataset.square as Square;
-        this.dragging = from;
-        this.selectPiece(from);
-        this.updateSelectionHighlights();
-        event.dataTransfer?.setData("text/plain", this.dragging);
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = "move";
-          const image = cell.querySelector<HTMLImageElement>(".piece-image");
-          if (image) {
-            const bounds = image.getBoundingClientRect();
-            event.dataTransfer.setDragImage(image, bounds.width / 2, bounds.height / 2);
-          }
-        }
-      });
-      cell.addEventListener("dragend", () => {
-        const from = this.dragging;
-        this.dragging = null;
-        if (from && this.selected === from) {
-          this.clearSelection();
-          this.renderPosition();
-        }
-      });
-      cell.addEventListener("dragover", (event) => event.preventDefault());
-      cell.addEventListener("drop", (event) => {
-        event.preventDefault();
-        const from = this.dragging ?? (event.dataTransfer?.getData("text/plain") as Square);
-        const to = cell.dataset.square as Square;
-        this.tryMove(from, to);
-        if (this.selected === from) {
-          this.clearSelection();
-          this.renderPosition();
-        }
-        this.dragging = null;
-      });
-    });
     this.renderMoves();
     if (focusedSquare) {
       this.boardElement.querySelector<HTMLButtonElement>(`[data-square="${focusedSquare}"]`)?.focus({ preventScroll: true });
@@ -1144,7 +1128,10 @@ export class Board {
       const black = history[index + 1] ?? "…";
       pairs.push(`<li><span class="move-number">${index / 2 + 1}.</span><span>${white}</span><span>${black}</span></li>`);
     }
-    this.movesElement.innerHTML = pairs.length ? pairs.join("") : `<li class="empty-moves">아직 둔 수가 없습니다.</li>`;
+    const html = pairs.length ? pairs.join("") : `<li class="empty-moves">아직 둔 수가 없습니다.</li>`;
+    if (html === this.movesHtml) return; // writing innerHTML and reading scrollHeight forces a layout of the whole page
+    this.movesHtml = html;
+    this.movesElement.innerHTML = html;
     this.movesElement.scrollTop = this.movesElement.scrollHeight;
   }
 
@@ -1152,11 +1139,6 @@ export class Board {
     const file = square.charCodeAt(0) - 97;
     const rank = Number(square[1]);
     return this.game.board[8 - rank][file];
-  }
-
-  private isLastMoveSquare(square: Square): boolean {
-    const last = this.game.lastMove;
-    return Boolean(last && (last.from === square || last.to === square));
   }
 
   private clearSelection(): void {
@@ -1175,6 +1157,7 @@ export class Board {
       cell.classList.toggle("is-selected", square === this.selected);
       cell.classList.toggle("is-legal-target", this.legalTargets.has(square));
     });
+    this.cellKey = ""; // classes now differ from cellHtml
   }
 
   private announce(message: string): void {
@@ -1633,6 +1616,56 @@ export class Board {
   }
 
   // Listeners live on the persistent board container because renderPosition() rebuilds its children.
+  /** Square input is delegated: squares are replaced by renderPosition, so per-square listeners would be lost. */
+  private wireBoardInput(): void {
+    const squareOf = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>(".board-square") ?? null;
+    this.boardElement.addEventListener("click", (event) => {
+      const cell = squareOf(event);
+      if (cell) this.handleSquareClick(cell.dataset.square as Square);
+    });
+    this.boardElement.addEventListener("dragstart", (event) => {
+      const cell = squareOf(event);
+      if (!cell) return;
+      if (this.inputLocked) { event.preventDefault(); return; }
+      const from = cell.dataset.square as Square;
+      this.dragging = from;
+      this.selectPiece(from);
+      this.updateSelectionHighlights();
+      event.dataTransfer?.setData("text/plain", this.dragging);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        const image = cell.querySelector<HTMLImageElement>(".piece-image");
+        if (image) {
+          const bounds = image.getBoundingClientRect();
+          event.dataTransfer.setDragImage(image, bounds.width / 2, bounds.height / 2);
+        }
+      }
+    });
+    this.boardElement.addEventListener("dragend", () => {
+      const from = this.dragging;
+      this.dragging = null;
+      if (from && this.selected === from) {
+        this.clearSelection();
+        this.renderPosition();
+      }
+    });
+    this.boardElement.addEventListener("dragover", (event) => { if (squareOf(event)) event.preventDefault(); });
+    this.boardElement.addEventListener("drop", (event) => {
+      const cell = squareOf(event);
+      if (!cell) return;
+      event.preventDefault();
+      const from = this.dragging ?? (event.dataTransfer?.getData("text/plain") as Square);
+      const to = cell.dataset.square as Square;
+      this.droppedByDrag = true;
+      try { this.tryMove(from, to); } finally { this.droppedByDrag = false; }
+      if (this.selected === from) {
+        this.clearSelection();
+        this.renderPosition();
+      }
+      this.dragging = null;
+    });
+  }
+
   private wireUserMarks(): void {
     const squareOf = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>("[data-square]")?.dataset.square as Square | undefined;
     this.boardElement.addEventListener("contextmenu", (event) => { if (event.button === 2) event.preventDefault(); });
@@ -2255,7 +2288,7 @@ export class Board {
   }
 
   private animatePieceMove(to: Square, sourceRect: DOMRect | null): void {
-    if (!sourceRect || (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    if (this.droppedByDrag || !sourceRect || (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
     const piece = this.boardElement.querySelector<HTMLImageElement>(`.board-square[data-square="${to}"] .piece-image`);
     if (!piece || typeof piece.animate !== "function") return;
     const destination = piece.getBoundingClientRect();
