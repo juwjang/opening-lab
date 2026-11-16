@@ -7,9 +7,9 @@
 | Stockfish.js (Stockfish WASM 빌드, `stockfish-19-lite-single`) | npm `stockfish` 19.0.1, https://github.com/nmrugg/stockfish.js (엔진 원본: https://github.com/official-stockfish/Stockfish) | GPL-3.0 | `node_modules/stockfish/package.json`의 `license`, 엔진 파일 머리말 "License: GPLv3", 패키지의 `Copying.txt` |
 | chess.js | npm `chess.js` 1.4.0 (Jeff Hlywa) | BSD-2-Clause | `node_modules/chess.js/package.json`, `LICENSE` |
 | Lichess 오프닝 데이터 (`src/openings/data/*.tsv`, `*-openings.json`) | https://github.com/lichess-org/chess-openings (2026-11-05 가져옴) | CC0 1.0 | `src/openings/data/README.md`, `COPYING.txt`(CC0 1.0 원문 보관) |
-| Lichess 퍼즐 데이터베이스 (`src/puzzles/data/pack.json`, 약 510개 발췌) | https://database.lichess.org/#puzzles | CC0 1.0 | `pack.json`의 `sourceLicense: "CC0-1.0"`(`scripts/build-puzzle-pack.mjs`가 기록). 원문 라이선스 문구는 이 저장소에 없으니 업스트림에서 확인이 필요해요. |
-| Gowun Batang (글꼴) | Google Fonts에서 실행 시 불러옴 (`index.html`) | SIL Open Font License 1.1 | 저장소에 글꼴 파일이 없어 로컬에서 확인하지 못했어요. Google Fonts의 표기를 따른 것이라 업스트림 확인이 필요해요. |
-| 기물 SVG (`src/pieces/`) | 이 프로젝트에서 작성 | 이 프로젝트와 같음(GPL-3.0) | 파일에 제3자 출처 표기가 없고 최초 커밋(작성자 juwjang)에 포함돼 있어요. |
+| Lichess 퍼즐 데이터베이스 (`src/puzzles/data/pack.json`, 약 510개 발췌) | https://database.lichess.org/#puzzles | CC0 1.0 | 업스트림 페이지의 "Database exports are released under the Creative Commons CC0 license" 문구로 확인했어요(2026-11-16). `pack.json`의 `sourceLicense: "CC0-1.0"`와도 일치해요. |
+| Gowun Batang (글꼴) | Google Fonts에서 실행 시 불러옴 (`index.html`). 원본: https://github.com/yangheeryu/Gowun-Batang | SIL Open Font License 1.1 | google/fonts 저장소 `ofl/gowunbatang/OFL.txt`의 "Copyright 2021 The Gowun Batang Project Authors"와 OFL 1.1 문구로 확인했어요(2026-11-16). 글꼴 파일은 이 저장소에 포함하지 않아요. |
+| 기물 SVG (`src/pieces/`) | 이 프로젝트에 포함된 단순 도형 SVG 12개. 제3자 기물 세트에서 가져오지 않았어요. | 이 프로젝트와 같음(GPL-3.0) | 파일에 제3자 출처·저작자 표기가 없고 최초 커밋(작성자 juwjang)에 포함돼 있어요. |
 
 ## 외부 요청
 
