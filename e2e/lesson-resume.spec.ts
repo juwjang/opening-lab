@@ -22,6 +22,9 @@ test("새로고침해도 하던 레슨 단계로 돌아와요", async ({ page })
     }).toPass({ timeout: 15_000 });
   }
   await expect(page.locator(".completion-status")).toContainText("1/10단계 완료");
+  // 상대가 응수한 뒤에도 내 수의 이유가 남아요: 단계가 끝날 때까지 내 수 3개와 상대 수 2개의 이유가 모두 보여요.
+  await expect(page.locator(".move-reasons .is-mine")).toHaveCount(3);
+  await expect(page.locator(".move-reasons .is-opponent")).toHaveCount(2);
   await expect(page.locator(".completion-status")).not.toContainText("저장하는 중");
 
   // 끝낸 단계 다음부터 이어져요.

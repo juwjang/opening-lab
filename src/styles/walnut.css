@@ -125,6 +125,12 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .feedback-card .move-evaluation{font-size:16px!important;line-height:1.5;font-weight:700;color:var(--text)!important}
 .feedback-card p.evaluation-detail,.feedback-card .evaluation-detail{font-size:14px!important;line-height:1.6}
 .evaluation-detail:empty{display:none}
+/* Reasons for every move of the running step: mine and the opponent's, newest at the bottom. */
+.move-reasons{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:280px;overflow-y:auto}
+.move-reasons[hidden]{display:none}
+.move-reasons li{font-size:14px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
+.move-reasons span{display:inline-block;min-width:2.4em;margin-right:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:12px;text-align:center;color:var(--muted)}
+.move-reasons .is-mine span{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 /* phone: the sticky move list would slide over the review card below it */
 @media (max-width:760px){.moves-card{position:static}}
 /* Analysis hub and PGN game analysis */

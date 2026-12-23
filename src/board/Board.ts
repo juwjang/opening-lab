@@ -41,6 +41,7 @@ import { renderPuzzleList, type PuzzleListItem } from "../puzzles/puzzleView";
 import { BAND_LABELS, filterPack, loadPack, nextUnsolved, packSolvedIds, sanOf, THEME_LABELS, type PackPuzzle } from "../puzzles/pack";
 import { PACK_THEMES, type PackBand, type PackTheme } from "../puzzles/packBuild";
 import { expectedAt, isLastStep, judgePackMove, opponentReplyAfter } from "../puzzles/packSolve";
+import { capturedPieces } from "./captured";
 import { checkmateInfo } from "./checkmate";
 import { markCheckmate } from "./mateMarks";
 import "./board.css";
@@ -59,7 +60,6 @@ interface PieceMotion {
 
 interface OpponentPlayback {
   motions: PieceMotion[];
-  explanations: string[];
 }
 
 type BoardCue = { kind: "wrong" | "correct" | "hint" | "refutation" | "alternative" | "good"; from: Square; to: Square };
@@ -113,7 +113,7 @@ function openingLesson(opening: Opening, side: TrainingSide): string {
   return "중앙을 통제하고 나이트와 비숍을 전개한 뒤 킹을 안전하게 두는 것이 기본 목표예요. 매 수마다 상대의 위협과 내 기물의 다음 자리를 확인해요.";
 }
 
-function explainOpeningMove(opening: Opening, fen: string, uci: string): { move: string; reason: string } {
+function explainOpeningMove(opening: Opening, fen: string, uci: string): { move: string; reason: string; san: string } {
   const from = uci.slice(0, 2) as Square;
   const to = uci.slice(2, 4) as Square;
   const position = new ChessGame(fen);
@@ -134,7 +134,7 @@ function explainOpeningMove(opening: Opening, fen: string, uci: string): { move:
       ? "기물을 활동적인 자리로 옮겨요."
       : "다음 계획에 필요한 칸을 준비해요.";
   const reason = named ?? why ?? generic; // one reason: the opening theme beats the move facts
-  return { move, reason };
+  return { move, reason, san: played?.san ?? move };
 }
 
 export class Board {
@@ -163,10 +163,13 @@ export class Board {
   private cellHtml: string[] = [];
   private cellKey = "";
   private movesHtml = "";
+  private capturedKey = "";
+  private reasonsKey = "";
   private mateUntil = 0;
   private mateTimer: number | null = null;
   private opponentMoveGeneration = 0;
   private persistenceRequested = false;
+  private aiHint: { fen: string; uci: string } | null = null;
   private ai: { side: TrainingSide; difficulty: string; thinking: boolean; openingId: string; lineId: string; startPly: number; gameId: string; drill?: { id: string; usedHelp: boolean; finished: boolean } } | null = null;
   /** The latest unfinished AI game, offered as "이어 두기" in the AI dialog. */
   private resumable: SavedGame | null = null;
@@ -204,7 +207,7 @@ export class Board {
     this.root.innerHTML = `
       <main class="app-shell">
         <header class="app-header">
-          <div class="brand-lockup"><span class="brand-mark">♞</span><div><p class="eyebrow">OPENING LAB</p><h1>오프닝 연습</h1></div></div>
+          <a class="brand-lockup" href="./" title="새로고침"><span class="brand-mark">♞</span><div><p class="eyebrow">OPENING LAB</p><h1>오프닝 연습</h1></div></a>
         </header>
         <section class="practice-layout" aria-label="체스 연습판">
           <nav class="left-menu" aria-label="보조 메뉴">
@@ -227,16 +230,16 @@ export class Board {
               </div>
               <div class="opening-practice-actions"><p class="storage-message" role="status"></p><button type="button" class="primary-button start-training">수순 연습 시작</button><div class="training-actions" hidden>${iconButton("secondary-button retry-line", "retry", "내 차례로 되돌리기")}<button type="button" class="text-button restart-lesson" hidden>레슨 처음부터 다시</button></div><div class="completion-actions" hidden><p class="completion-status" role="status"></p><div class="lesson-completion" hidden><progress class="lesson-progress" max="1" value="0"></progress><button type="button" class="secondary-button next-lesson-step"></button><button type="button" class="text-button restart-lesson">레슨 처음부터 다시</button></div><button type="button" class="secondary-button next-opening-line" hidden></button><button type="button" class="text-button repeat-completed-line">완료한 수순 다시 연습</button></div></div>
             </section>
+            <section class="panel-card opening-lesson-panel"><p class="eyebrow">이번 오프닝의 핵심</p><p class="opening-lesson">오프닝을 고르면 핵심 아이디어를 알려드려요.</p></section>
           </div>
           <div class="board-column">
-            <div class="board-frame"><div class="rank-labels" aria-hidden="true"></div><div class="chess-board" role="grid" aria-label="체스판"></div><div class="file-labels" aria-hidden="true"></div></div>
-            <div class="board-footer"><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div>
+            <div class="board-frame"><div class="captured captured-top" role="img"></div><div class="rank-labels" aria-hidden="true"></div><div class="chess-board" role="grid" aria-label="체스판"></div><div class="file-labels" aria-hidden="true"></div>
+              <div class="board-footer"><div class="captured captured-bottom" role="img"></div><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div></div>
           </div>
           <aside class="side-panel">
             <section class="panel-card review-context" role="status" hidden><p class="review-context-head"></p><p class="review-context-title"></p><p class="review-context-meta"></p><p class="review-context-reason"></p></section>
             <section class="panel-card moves-card"><div class="panel-title"><h2>수순</h2><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions">${iconButton("secondary-button undo-button", "undo", "한 수 무르기")}${iconButton("secondary-button reset-button", "restart", "처음부터")}${iconButton("secondary-button resign-button", "flag", "기권", "hidden")}</div></section>
-            <section class="panel-card feedback-card"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><p class="evaluation-detail"></p></section>
-            <section class="panel-card opening-lesson-panel"><p class="eyebrow">이번 오프닝의 핵심</p><p class="opening-lesson">오프닝을 고르면 핵심 아이디어를 알려드려요.</p></section>
+            <section class="panel-card feedback-card"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><ol class="move-reasons" aria-label="수의 이유" hidden></ol><p class="evaluation-detail"></p></section>
           </aside>
           <dialog class="feature-dialog review-dialog" aria-label="오늘 복습"><button type="button" class="dialog-close" aria-label="창 닫기">×</button></dialog>
           <dialog class="feature-dialog analysis-dialog" aria-label="분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>분석</h2><div class="analysis-hub">
@@ -383,11 +386,7 @@ export class Board {
       const training = this.training;
       if (!training) return;
       const move = training.line.moves[training.index];
-      if (!move) return;
-      const from = move.slice(0, 2) as Square;
-      this.boardCue = [{ kind: "hint", from, to: from }];
-      this.showCoachFeedback("hint", "민트색 말을 움직여 보세요", "도착 칸은 직접 찾아보세요.");
-      this.renderPosition();
+      if (move) this.showHint(move);
     });
     this.root.querySelector<HTMLButtonElement>(".retry-line")!.addEventListener("click", () => {
       this.rollbackTrainingMistake();
@@ -953,18 +952,15 @@ export class Board {
         const occupied = piece
           ? `<img class="piece-image" draggable="false" src="${pieceImage(piece.color, piece.type)}" alt="${pieceName(piece)}"/>`
           : "";
-        const isHintedPiece = Boolean(piece && this.boardCue.some((cue) => cue.kind === "hint" && cue.from === square));
-        const hintTint = isHintedPiece && piece
-          ? `<span class="piece-hint-tint" aria-hidden="true" style="--hint-piece-image:url('${pieceImage(piece.color, piece.type)}')"></span>`
-          : "";
         const selected = `${square === this.selected ? " is-selected" : ""}${square === this.dragging ? " is-drag-source" : ""}`;
         const target = this.legalTargets.has(square) ? " is-legal-target" : "";
         const lastMove = last && (last.from === square || last.to === square) ? " is-last-move" : "";
-        const cuesHere = this.boardCue.filter((cue) => cue.kind === "hint" ? cue.from === square : cue.from === square || cue.to === square);
-        const cueClasses = cuesHere.map((cue) => ` is-cue-${cue.kind}${cue.from === square ? " is-cue-source" : ""}${cue.kind !== "hint" && cue.to === square ? " is-cue-target" : ""}`).join("");
+        const cuesHere = this.boardCue.filter((cue) => cue.from === square || cue.to === square);
+        // A first-press hint has to === from: it marks the source square only, never a target.
+        const cueClasses = cuesHere.map((cue) => ` is-cue-${cue.kind}${cue.from === square ? " is-cue-source" : ""}${cue.to === square && cue.to !== cue.from ? " is-cue-target" : ""}`).join("");
         const markerCue = this.boardCue.find((cue) => cue.to === square && MARKER_ICONS[cue.kind]);
         const badge = markerCue ? `<span class="square-feedback-marker" aria-hidden="true">${MARKER_ICONS[markerCue.kind]}</span>` : "";
-        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" data-grab="${Boolean(piece && piece.color === turn)}">${occupied}${hintTint}${badge}</button>`);
+        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" data-grab="${Boolean(piece && piece.color === turn)}">${occupied}${badge}</button>`);
       }
     }
     // Any position change (move, undo, reset, lesson/training start) drops the user's marks.
@@ -986,11 +982,18 @@ export class Board {
     this.cellKey = this.game.isGameOver ? "" : key;
     this.renderCheckmateEffect(shownFiles, shownRanks);
     this.renderMoves();
+    this.renderCaptured(board, flipped ? "b" : "w");
+    this.renderReasons();
     if (focusedSquare) {
       this.boardElement.querySelector<HTMLButtonElement>(`[data-square="${focusedSquare}"]`)?.focus({ preventScroll: true });
     }
     const turnText = this.game.turn === "w" ? "백 차례" : "흑 차례";
     this.root.querySelector<HTMLElement>(".turn-label")!.textContent = this.game.isGameOver ? this.game.outcome : turnText;
+    // While the game runs the dot's colour is the whole indicator (CSS hides the label); the result is shown as text.
+    const indicator = this.root.querySelector<HTMLElement>(".turn-indicator")!;
+    indicator.toggleAttribute("data-turn", !this.game.isGameOver);
+    if (!this.game.isGameOver) indicator.dataset.turn = this.game.turn;
+    indicator.title = this.game.isGameOver ? "" : turnText;
     this.root.querySelector<HTMLElement>(".move-count")!.textContent = `${this.game.history.length}수`;
     this.root.querySelector<HTMLButtonElement>(".undo-button")!.disabled = this.inputLocked || this.game.history.length <= (this.training?.floor ?? 0) || Boolean(this.ai?.drill?.finished) || Boolean(this.puzzle && !this.puzzle.pendingWrong);
     const resign = this.root.querySelector<HTMLButtonElement>(".resign-button")!;
@@ -1001,6 +1004,33 @@ export class Board {
       : this.ai
       ? this.ai.thinking || this.game.isGameOver || this.game.turn !== this.ai.side
       : this.inputLocked || !this.training || (this.game.turn !== this.training.side && !this.training.offLine);
+  }
+
+  /** Chess.com-style trays: each player's captures beside their edge of the board, with the points lead on the side that is ahead. */
+  private renderCaptured(board: ChessGame["board"], me: TrainingSide): void {
+    // Puzzles and endgame drills start from set-up positions, where "missing from the starting set" is not a capture.
+    const shown = !this.puzzle && !this.ai?.drill;
+    const { lead, ...lost } = capturedPieces(board);
+    const opponent = me === "w" ? "b" : "w";
+    const tray = (taker: TrainingSide, who: string): { html: string; label: string } => {
+      const victim = taker === "w" ? "b" : "w";
+      const ahead = shown ? (taker === "w" ? lead : -lead) : 0;
+      const pieces = shown ? lost[victim] : [];
+      const groups = [...new Set(pieces)].map((type) => `<span class="captured-group">${pieces.filter((p) => p === type).map(() => `<i class="captured-piece is-${victim}" style="--piece:url(&quot;${pieceImage(victim, type)}&quot;)"></i>`).join("")}</span>`).join("");
+      const names = pieces.map((type) => pieceName({ type, color: victim })).join(", ");
+      return {
+        html: `${groups}${ahead > 0 ? `<span class="captured-lead">+${ahead}</span>` : ""}`,
+        label: `${who} 잡은 기물: ${names || "없음"}${ahead > 0 ? `, ${ahead}점 앞서요` : ""}`,
+      };
+    };
+    const trays = [tray(opponent, "상대가"), tray(me, "내가")];
+    const key = JSON.stringify(trays);
+    if (key === this.capturedKey) return;
+    this.capturedKey = key;
+    this.root.querySelectorAll<HTMLElement>(".captured").forEach((element, i) => {
+      element.innerHTML = trays[i].html;
+      element.setAttribute("aria-label", trays[i].label);
+    });
   }
 
   private get inputLocked(): boolean {
@@ -1099,14 +1129,10 @@ export class Board {
       expectedReply = this.markTrainingMistake(training, from, to, move.san, beforeFen);
       failedTrainingMove = true;
     } else if (training) {
-      const opening = this.openingFor(training);
-      const userMoveExplanation = opening ? explainOpeningMove(opening, beforeFen, playedUci) : null;
       this.boardCue = [{ kind: "correct", from, to }];
       training.index += 1;
       correctTrainingMove = true;
-      this.showCoachFeedback("correct", "좋아요!", userMoveExplanation
-        ? `${userMoveExplanation.move}: ${userMoveExplanation.reason}`
-        : "수순대로 뒀어요.");
+      this.showCoachFeedback("correct", "좋아요!", ""); // the reason goes to the list below (renderReasons)
     }
     this.clearSelection();
     this.renderPosition();
@@ -1184,6 +1210,37 @@ export class Board {
     this.renderPosition();
     this.showCoachFeedback(kind, copy.title, `${copy.body}\n보드를 누르면 되돌려요.`);
     this.announce(`${copy.title}. ${copy.body} 보드를 누르면 되돌려요.`);
+  }
+
+  /** Why each move of the running step or line was played, mine and the opponent's; stays until the next one starts. */
+  private renderReasons(): void {
+    const list = this.root.querySelector<HTMLOListElement>(".move-reasons")!;
+    const training = this.training ?? this.completedTraining;
+    const opening = training ? this.openingFor(training) : undefined;
+    // Derived from the line and the cursor, so take-backs and retries need no bookkeeping.
+    const key = training && opening ? `${training.openingId}|${training.line.lineId}|${training.side}|${training.index}` : "";
+    if (key === this.reasonsKey) return;
+    this.reasonsKey = key;
+    list.replaceChildren();
+    if (training && opening) {
+      const replay = new ChessGame();
+      training.line.moves.slice(0, training.index).forEach((uci, i) => {
+        if (i >= (training.floor ?? 0)) {
+          const { san, reason } = explainOpeningMove(opening, replay.fen, uci);
+          const item = document.createElement("li");
+          item.className = replay.turn === training.side ? "is-mine" : "is-opponent";
+          const who = document.createElement("span");
+          who.textContent = replay.turn === training.side ? "나" : "상대";
+          const move = document.createElement("strong");
+          move.textContent = san;
+          item.append(who, move, ` ${reason}`);
+          list.append(item);
+        }
+        replay.move(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as PromotionPiece | undefined);
+      });
+    }
+    list.hidden = !list.children.length;
+    list.scrollTop = list.scrollHeight; // the newest reason stays in view
   }
 
   private renderMoves(): void {
@@ -1482,27 +1539,9 @@ export class Board {
     this.root.querySelector<HTMLElement>(".completion-status")!.textContent = `${head}\n저장하는 중…`;
     const session = state.review ? this.reviewSession : null;
     if (session) session.done += 1;
-    this.showCoachFeedback("correct", session ? `복습 ${session.done}/${session.total} 완료` : lessonEnd ? "레슨 완료" : "단계 완료", `${head}\n${this.stepSummary(training)}`);
+    this.showCoachFeedback("correct", session ? `복습 ${session.done}/${session.total} 완료` : lessonEnd ? "레슨 완료" : "단계 완료", head);
     this.announce(lessonEnd ? "레슨의 마지막 단계를 마쳤어요." : "레슨 단계를 마쳤어요.");
     void this.saveLessonStep(training, head, lessonEnd);
-  }
-
-  /** Why this step's own moves are right: a reason per move the learner played (only the two newest, to keep the card at 3 lines). */
-  private stepSummary(training: NonNullable<Board["training"]>): string {
-    const opening = this.openingFor(training);
-    const step = training.lesson!.course.lessons[training.lesson!.lessonIndex].steps[training.lesson!.stepIndex];
-    if (!opening) return "";
-    const replay = new ChessGame();
-    const lines: string[] = [];
-    step.moves.forEach((uci, i) => {
-      const mine = replay.turn === training.side;
-      if (mine && i >= step.start) {
-        const { move, reason } = explainOpeningMove(opening, replay.fen, uci);
-        lines.push(`• ${move}: ${reason}`);
-      }
-      replay.move(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as PromotionPiece | undefined);
-    });
-    return lines.slice(-2).join("\n"); // head + two newest moves = 3 lines
   }
 
   private async saveLessonStep(training: NonNullable<Board["training"]>, head: string, lessonEnd: boolean): Promise<void> {
@@ -1580,35 +1619,24 @@ export class Board {
 
   private playOpponent(): OpponentPlayback {
     const training = this.training;
-    if (!training) return { motions: [], explanations: [] };
+    if (!training) return { motions: [] };
     const motions: PieceMotion[] = [];
-    const explanations: string[] = [];
-    const opening = this.openingFor(training);
     while (training.index < training.line.moves.length && this.game.turn !== training.side) {
       const uci = training.line.moves[training.index];
       const from = uci.slice(0, 2) as Square;
       const to = uci.slice(2, 4) as Square;
-      const beforeFen = this.game.fen;
       const sourceRect = this.capturePieceRect(from);
       const rookMove = this.game.castlingRookMove(from, to);
       const rookSourceRect = rookMove ? this.capturePieceRect(rookMove.from) : null;
       const moved = this.game.move(from, to, uci[4] as PromotionPiece | undefined);
-      if (!moved) { this.trainingMessage("수순을 불러오지 못했어요."); return { motions, explanations }; }
+      if (!moved) { this.trainingMessage("수순을 불러오지 못했어요."); return { motions }; }
       motions.push({ to, sourceRect, rookMove, rookSourceRect });
-      if (opening) {
-        const explanation = explainOpeningMove(opening, beforeFen, uci);
-        explanations.push(`상대 ${explanation.move}: ${explanation.reason}`);
-      }
       training.index += 1;
     }
-    if (training.index >= training.line.moves.length) {
-      this.completeTraining(training);
-    } else if (explanations.length) {
-      this.trainingMessage([...explanations, "내 차례예요."].join("\n"));
-    } else {
-      this.trainingMessage(`${training.line.title} · 내 차례예요.`);
-    }
-    return { motions, explanations };
+    // The opponent's reasons join mine in the list (renderReasons); the coach only says whose turn it is.
+    if (training.index >= training.line.moves.length) this.completeTraining(training);
+    else if (motions.length) this.showCoachFeedback("info", "내 차례예요", "");
+    return { motions };
   }
 
   private updateOpeningLesson(): void {
@@ -1640,9 +1668,6 @@ export class Board {
         this.animatePieceMove(motion.to, motion.sourceRect);
         if (motion.rookMove) this.animatePieceMove(motion.rookMove.to, motion.rookSourceRect);
       });
-      if (this.training && playback.explanations.length) {
-        this.showCoachFeedback("correct", "상대의 응수", `${playback.explanations.join("\n")}\n내 차례예요.`);
-      }
     }, 380);
   }
 
@@ -1840,7 +1865,7 @@ export class Board {
   }
 
   private boardCueSvg(shownFiles: string[], shownRanks: number[]): string {
-    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation");
+    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation" || cue.kind === "hint");
     if (!arrowCues.length) return "";
     const defs: string[] = [];
     const arrows = arrowCues.map((cue, index) => {
@@ -2299,15 +2324,15 @@ export class Board {
     const ai = this.ai;
     if (!ai || ai.thinking || this.game.isGameOver || this.game.turn !== ai.side || !this.botEngine) return;
     const fen = this.game.fen;
+    // The second press must reveal the same move, so reuse the first answer instead of searching again.
+    if (this.aiHint?.fen === fen) { this.showHint(this.aiHint.uci); return; }
     this.showCoachFeedback("info", "힌트를 찾는 중…", "");
     try {
       const { bestMove } = await this.botEngine.search(fen, { movetime: 500 });
       if (this.ai !== ai || this.game.fen !== fen || !bestMove || bestMove === "(none)") return;
       if (ai.drill) ai.drill.usedHelp = true;
-      const from = bestMove.slice(0, 2) as Square;
-      this.boardCue = [{ kind: "hint", from, to: from }];
-      this.showCoachFeedback("hint", "민트색 말을 움직여 보세요", "도착 칸은 직접 찾아보세요.");
-      this.renderPosition();
+      this.aiHint = { fen, uci: bestMove };
+      this.showHint(bestMove);
     } catch {
       if (this.ai === ai) this.showCoachFeedback("info", "힌트를 가져오지 못했어요", "잠시 뒤 다시 시도해 주세요.");
     }
@@ -2657,9 +2682,16 @@ export class Board {
     if (!state || state.finished || state.evaluating) return;
     if (state.pendingWrong) this.rollbackPuzzleMove();
     state.usedHelp = true;
-    const from = state.puzzle.bestUci.slice(0, 2) as Square;
-    this.boardCue = [{ kind: "hint", from, to: from }];
-    this.showCoachFeedback("hint", "민트색 말을 움직여 보세요", "도착 칸은 직접 찾아보세요.");
+    this.showHint(state.puzzle.bestUci);
+  }
+
+  /** First press tints the square of the piece to move; pressing again while that tint is up also shows where it goes. */
+  private showHint(uci: string): void {
+    const from = uci.slice(0, 2) as Square;
+    const reveal = this.boardCue.some((cue) => cue.kind === "hint" && cue.from === from);
+    this.boardCue = [{ kind: "hint", from, to: reveal ? uci.slice(2, 4) as Square : from }];
+    if (reveal) this.showCoachFeedback("hint", "화살표를 따라 두세요", "");
+    else this.showCoachFeedback("hint", "민트색 칸의 말을 움직여 보세요", "한 번 더 누르면 둘 칸도 보여요.");
     this.renderPosition();
   }
 

@@ -39,6 +39,15 @@ test("퍼즐 창에서 주제와 난이도를 골라 시작하고, 버튼은 아
   await expect(page.locator(".coach-title")).toHaveText("퍼즐");
   for (const label of ["한 수 무르기", "처음부터", "보드 힌트 보기", "정답 보기"]) await expect(page.getByRole("button", { name: label })).toBeVisible();
   await expect(page.getByRole("button", { name: "기권" })).toBeHidden(); // AI 대국에서만 보여요
+  // 힌트는 처음엔 움직일 말의 칸만, 한 번 더 누르면 둘 칸을 화살표로 가리켜요(도착 칸은 칠하지 않아요).
+  const hint = page.getByRole("button", { name: "보드 힌트 보기" });
+  await hint.click();
+  await expect(page.locator(".is-cue-hint.is-cue-source")).toHaveCount(1);
+  await expect(page.locator(".is-cue-hint.is-cue-target")).toHaveCount(0);
+  await hint.click();
+  await expect(page.locator(".is-cue-hint.is-cue-target")).toHaveCount(1);
+  await expect(page.locator(".coach-mint-arrow")).toHaveCount(1);
+  await expect(page.locator(".is-cue-hint.is-cue-source")).toHaveCount(1);
 });
 
 test.describe("휴대폰 폭", () => {
