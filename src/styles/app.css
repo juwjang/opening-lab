@@ -139,6 +139,9 @@
 .move-list{min-height:120px;max-height:250px}
 .move-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .move-actions button{min-width:0;padding:8px 4px;font-size:11px;white-space:nowrap}
+.move-actions:has(.resign-button:not([hidden])){grid-template-columns:1fr 1fr 1fr}
+.resign-button[hidden],.resume-ai[hidden]{display:none}
+.resume-ai{width:100%;margin-top:8px}
 .opening-lesson-panel{margin:0;padding:16px}
 .opening-lesson-panel .eyebrow{margin-bottom:8px}
 .opening-lesson{margin:0;font-size:12px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}

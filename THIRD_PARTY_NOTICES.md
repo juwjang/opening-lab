@@ -10,6 +10,7 @@
 | Lichess 퍼즐 데이터베이스 (`src/puzzles/data/pack.json`, 약 510개 발췌) | https://database.lichess.org/#puzzles | CC0 1.0 | 업스트림 페이지의 "Database exports are released under the Creative Commons CC0 license" 문구로 확인했어요(2026-11-16). `pack.json`의 `sourceLicense: "CC0-1.0"`와도 일치해요. |
 | Gowun Batang (글꼴) | Google Fonts에서 실행 시 불러옴 (`index.html`). 원본: https://github.com/yangheeryu/Gowun-Batang | SIL Open Font License 1.1 | google/fonts 저장소 `ofl/gowunbatang/OFL.txt`의 "Copyright 2021 The Gowun Batang Project Authors"와 OFL 1.1 문구로 확인했어요(2026-11-16). 글꼴 파일은 이 저장소에 포함하지 않아요. |
 | 기물 SVG (`src/pieces/`) | 이 프로젝트에 포함된 단순 도형 SVG 12개. 제3자 기물 세트에서 가져오지 않았어요. | 이 프로젝트와 같음(GPL-3.0) | 파일에 제3자 출처·저작자 표기가 없고 최초 커밋(작성자 juwjang)에 포함돼 있어요. |
+| 아이콘 (`src/ui/icons.ts`) | 메뉴와 버튼에 쓰는 선 아이콘 20개. 이 앱용으로 직접 그렸고 제3자 아이콘 세트에서 가져오지 않았어요. | 이 프로젝트와 같음(GPL-3.0) | 2026-12-22에 좌표를 직접 써서 추가했어요. |
 
 ## 외부 요청
 

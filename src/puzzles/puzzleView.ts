@@ -1,5 +1,6 @@
 import type { Puzzle } from "./derive";
 import type { ProgressStatus } from "../progress/progress";
+import { CLASS_INFO } from "../review/reviewLabels";
 
 export interface PuzzleListItem { puzzle: Puzzle; status: ProgressStatus }
 
@@ -13,8 +14,14 @@ export function renderPuzzleList(container: HTMLElement, items: PuzzleListItem[]
   container.replaceChildren(...items.map(({ puzzle, status }) => {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "secondary-button lesson-entry";
-    button.textContent = `${new Date(puzzle.playedAt).toLocaleDateString("ko-KR")} · ${puzzle.primary} · 내가 둔 수 ${puzzle.playedSan} · ${status}`;
+    button.className = "opening-option";
+    const name = document.createElement("span");
+    name.className = "opening-option-name";
+    name.textContent = `${puzzle.playedSan} · ${CLASS_INFO[puzzle.primary].label}`;
+    const meta = document.createElement("span");
+    meta.className = "opening-option-meta";
+    meta.textContent = `${new Date(puzzle.playedAt).toLocaleDateString("ko-KR")} · ${status}`;
+    button.append(name, meta);
     button.addEventListener("click", () => onPick(puzzle.id));
     return button;
   }));

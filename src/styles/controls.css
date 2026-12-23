@@ -1,0 +1,73 @@
+/* Icon buttons, segmented toggles and the opening/puzzle pickers. Loaded after walnut.css. */
+.icon{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-button{display:inline-grid;place-items:center;min-width:44px;min-height:40px;padding:0 10px}
+.icon-button[hidden]{display:none}
+.menu-icon .icon{width:22px;height:22px}
+
+/* move list: undo, restart and (AI games) resign share one row */
+.move-actions,.move-actions:has(.resign-button:not([hidden])){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+
+/* move review: the icon row sits under the title so it stays put while the message below changes height */
+.feedback-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.feedback-actions>:is(.drill-actions,.puzzle-actions):not([hidden]){display:contents}
+.feedback-actions button,.feedback-actions .hint-button{width:auto;margin-top:0}
+
+/* opening card: mode and colour on one row, one button that opens the opening picker */
+.practice-toggles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+/* kings sit on a light disc so the black one reads on wood; the chosen colour gets a brass ring */
+.side-king{display:block;width:28px;height:28px;padding:2px;border-radius:50%;background:#e6d0a3;opacity:.5}
+.mode-toggle button:has(.side-king){padding:3px 8px}
+.mode-toggle button[aria-pressed="true"] .side-king{opacity:1;box-shadow:0 0 0 2px var(--accent)}
+.practice-field .field-label{display:block;margin:0 0 4px;color:var(--muted);font-size:12px}
+.opening-picker{height:auto;min-height:52px;padding:7px 14px}
+.opening-picker-text{display:grid;gap:1px;flex:1;min-width:0}
+.opening-picker-name,.opening-picker-meta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opening-picker-meta{font-size:12px;opacity:.85}
+
+/* opening picker dialog */
+.opening-card{display:grid;gap:10px}
+.opening-card input{width:100%;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--well);color:var(--text);box-shadow:inset 0 2px 3px rgba(0,0,0,.35);color-scheme:dark}
+.opening-card input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.opening-card .mode-toggle{flex-wrap:wrap}
+.opening-card .mode-toggle button{flex:1 1 auto;padding-inline:10px;font-size:13px}
+.opening-card .themed-select-button{margin-bottom:var(--press)}
+.opening-list{display:grid;gap:2px;max-height:max(180px,calc(100dvh - 330px));overflow-y:auto;overscroll-behavior:contain;scrollbar-color:var(--wood-edge) var(--panel)}
+.opening-option{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:8px 12px 8px 14px;border:0;border-left:3px solid transparent;border-radius:6px;background:transparent;color:var(--text);font-size:15px;line-height:1.35;text-align:left;touch-action:manipulation}
+.opening-option-name{min-width:0;overflow-wrap:anywhere}
+.opening-option-meta{flex:none;font-size:13px;color:var(--muted);white-space:nowrap}
+.opening-option[aria-pressed="true"]{border-left-color:var(--accent);font-weight:700}
+@media (hover:hover){.opening-option:hover{background:color-mix(in srgb,var(--wood) 35%,var(--panel))}}
+.opening-results{margin:0;font-size:13px;color:var(--text)}
+.opening-results:empty{display:none}
+
+/* phone: the menu is one row of icons */
+@media (max-width:760px){
+  .left-menu{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+  .menu-entry{flex-direction:row;justify-content:center;min-height:44px;padding:0}
+  .menu-label{display:none}
+}
+
+/* AI dialog: the colour toggle sits on its own line under its label */
+.ai-card label{display:block;margin:12px 0 6px}
+.ai-card .mode-toggle{display:flex;width:fit-content}
+
+/* puzzle picker: theme tiles with solved counts, difficulty toggle, start */
+.puzzle-card .puzzle-pack{gap:12px;margin:12px 0 0}
+.puzzle-themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px}
+.puzzle-theme{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 12px;font-size:14px;text-align:left}
+.puzzle-theme-count{flex:none;font-size:12px;font-variant-numeric:tabular-nums;opacity:.85}
+.puzzle-theme[aria-pressed="true"]{--face:var(--accent);--wood-hover:var(--accent);--edge:var(--brass-edge);--hi:var(--brass-hi);--ink:var(--accent-ink);font-weight:700}
+.puzzle-pack .mode-toggle{justify-self:start}
+.puzzle-pack .primary-button{margin-top:0}
+.puzzle-pack p:empty{display:none}
+.puzzle-card h3{margin:20px 0 8px;font-size:15px}
+.puzzle-card .puzzle-list{gap:2px}
+.puzzle-card .puzzle-list p{margin:0;font-size:13px;color:var(--muted)}
+
+/* game review: icon buttons, and the summary tables fold behind one line */
+.as-head .icon-button{min-height:36px}
+.as-summary-more>summary{padding:8px 2px;font-size:14px;font-weight:600;cursor:pointer}
+.as-summary-more[open]>summary{margin-bottom:4px}
+.as-summary-more>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.as-actions .primary-button{margin-top:0}
+.puzzle-theme{word-break:keep-all}

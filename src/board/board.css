@@ -21,8 +21,21 @@
   aspect-ratio: 1;
 }
 
-.board-square[draggable="true"] { cursor: grab; }
-.board-square[draggable="true"]:active { cursor: grabbing; }
+.board-square[data-grab="true"] { cursor: grab; }
+.chess-board.is-dragging .board-square { cursor: grabbing; }
+.board-square.is-drag-source .piece-image { visibility: hidden; }
+/* The carried piece: a copy on the page that follows the pointer. */
+.piece-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 5px #0007);
+  user-select: none;
+  pointer-events: none;
+  will-change: transform;
+}
 .light-square { background: #e9ead0; }
 .dark-square { background: #769656; }
 

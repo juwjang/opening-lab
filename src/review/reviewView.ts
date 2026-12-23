@@ -1,4 +1,5 @@
 import { pieceImage } from "../board/PromotionPicker";
+import { ICONS } from "../ui/icons";
 import type { SavedGame } from "../storage/db";
 import type { GameReview, ReviewedMove } from "./types";
 import { PRIMARY_CLASSES } from "./types";
@@ -34,6 +35,12 @@ function button(text: string, action: string, cls = "secondary-button", label?: 
   b.type = "button";
   b.dataset.action = action;
   if (label) b.setAttribute("aria-label", label);
+  return b;
+}
+function iconBtn(icon: keyof typeof ICONS, action: string, cls: string, label: string): HTMLButtonElement {
+  const b = button("", action, `${cls} icon-button`, label);
+  b.innerHTML = ICONS[icon];
+  b.title = label;
   return b;
 }
 const moveNumber = (ply: number) => `${Math.floor(ply / 2) + 1}.${ply % 2 ? ".." : ""}`;
@@ -82,6 +89,8 @@ export class ReviewView {
     e.preventDefault();
     this.go(to);
   };
+  // Focus can drop to <body> (a focused scroll area stops overflowing once the summary hides); the screen is modal, so the key is still meant for it.
+  private readonly onBodyKey = (e: KeyboardEvent) => { if (e.target === document.body) this.onKey(e); };
 
   constructor(private readonly container: HTMLElement, private readonly screen: HTMLElement, private readonly handlers: ReviewViewHandlers) {
     for (const node of [container, screen]) {
@@ -90,6 +99,7 @@ export class ReviewView {
       node.addEventListener("click", this.onClick);
       node.addEventListener("keydown", this.onKey);
     }
+    document.addEventListener("keydown", this.onBodyKey);
   }
 
   private reset(): HTMLElement {
@@ -109,7 +119,7 @@ export class ReviewView {
       p.setAttribute("role", "status");
       root.append(p);
     }
-    if (!games.length) { root.append(el("p", "helper-text", "아직 저장된 대국이 없어요. AI 대국을 끝내거나 PGN을 분석하면 여기에 나타나요.")); return; }
+    if (!games.length) { root.append(el("p", "helper-text", "아직 저장된 대국이 없어요. AI와 대국하거나 PGN을 분석하면 여기에 나타나요.")); return; }
     const ul = el("ul", "game-review-games");
     for (const game of games) {
       const replay = replayPgn(game.pgn);
@@ -206,24 +216,24 @@ export class ReviewView {
     boardCol.append(name(flipped ? "w" : "b"), frame, name(flipped ? "b" : "w"));
 
     const head = el("div", "as-head");
-    head.append(el("h2", "", "게임 리뷰"), button("뒤로", "exit", "secondary-button"));
+    head.append(el("h2", "", "게임 리뷰"), iconBtn("back", "exit", "secondary-button", "뒤로"));
     const noticeEl = el("p", "game-review-notice", notice ?? "");
     noticeEl.setAttribute("role", "status");
     noticeEl.hidden = !notice;
     this.coach = el("div", "as-coach");
     this.coach.setAttribute("aria-live", "polite");
-    this.bestBtn = button("최선 수", "best", "secondary-button");
+    this.bestBtn = iconBtn("star", "best", "secondary-button", "최선 수");
     const lineText = el("span", "as-line-text");
     const lineBox = el("div", "as-line");
     lineBox.hidden = true;
-    const prev = button("◀", "line-prev", "secondary-button", "최선 진행 이전 수"), next = button("▶", "line-next", "secondary-button", "최선 진행 다음 수");
+    const prev = iconBtn("prev", "line-prev", "secondary-button", "최선 진행 이전 수"), next = iconBtn("forward", "line-next", "secondary-button", "최선 진행 다음 수");
     const live = el("span", "as-line-live");
     live.setAttribute("role", "status");
     lineBox.append(lineText, prev, next, live);
     this.lineBox = { box: lineBox, text: lineText, prev, next, live };
     this.coachIdx = -1;
     const actions = el("div", "as-actions");
-    actions.append(this.bestBtn, button("다음", "next", "primary-button"));
+    actions.append(this.bestBtn, iconBtn("next", "next", "primary-button", "다음"));
     this.sum = this.summary(game, review);
 
     const filters = el("div", "as-filters");
@@ -235,7 +245,7 @@ export class ReviewView {
       filters.append(b);
     }
     this.list = el("ol", "as-moves");
-    this.controls = [button("⏮", "first", "secondary-button", "처음 국면"), button("◀", "prev", "secondary-button", "이전 수"), button("▶", "next", "secondary-button", "다음 수"), button("⏭", "last", "secondary-button", "마지막 국면")];
+    this.controls = [iconBtn("first", "first", "secondary-button", "처음 국면"), iconBtn("prev", "prev", "secondary-button", "이전 수"), iconBtn("forward", "next", "secondary-button", "다음 수"), iconBtn("last", "last", "secondary-button", "마지막 국면")];
     const nav = el("div", "as-nav");
     nav.append(...this.controls);
     const panel = el("aside", "as-panel");
@@ -359,7 +369,11 @@ export class ReviewView {
     }
     const phase = { table: this.phaseTable(side, review) };
     const opening = this.openingBox(box, review, side, phase);
-    box.append(...(opening ? [opening] : []), table, phase.table, button("리뷰 시작", "start", "primary-button"));
+    // The tables fold away; a phone starts folded so the start button and the move list stay in view.
+    const more = el("details", "as-summary-more");
+    more.open = !matchMedia("(max-width:760px)").matches;
+    more.append(el("summary", "", `정확도 · 백 ${pct(review.accuracy.w)} · 흑 ${pct(review.accuracy.b)}`), table, phase.table);
+    box.append(...(opening ? [opening] : []), more, button("리뷰 시작", "start", "primary-button"));
     return box;
   }
 
@@ -570,12 +584,13 @@ export class ReviewView {
     svg.setAttribute("aria-hidden", "true");
     const len = Math.hypot(x2 - x1, y2 - y1) || 1;
     const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
-    const head = 0.42, bx = x2 - ux * head, by = y2 - uy * head;
-    const line = document.createElementNS(ns, "line");
-    for (const [k, v] of Object.entries({ x1, y1, x2: bx, y2: by })) line.setAttribute(k, String(v));
-    const tip = document.createElementNS(ns, "polygon");
-    tip.setAttribute("points", `${x2},${y2} ${bx - uy * 0.27},${by + ux * 0.27} ${bx + uy * 0.27},${by - ux * 0.27}`);
-    svg.append(line, tip);
+    // one outline for shaft and head, starting past the piece on the from-square so it stays visible
+    const nx = -uy, ny = ux, shaft = 0.075, wing = 0.2;
+    const sx = x1 + ux * 0.3, sy = y1 + uy * 0.3, bx = x2 - ux * 0.34, by = y2 - uy * 0.34;
+    const shape = document.createElementNS(ns, "polygon");
+    shape.setAttribute("points", [[sx + nx * shaft, sy + ny * shaft], [bx + nx * shaft, by + ny * shaft], [bx + nx * wing, by + ny * wing], [x2, y2],
+      [bx - nx * wing, by - ny * wing], [bx - nx * shaft, by - ny * shaft], [sx - nx * shaft, sy - ny * shaft]].map((p) => p.map((v) => v.toFixed(3)).join(",")).join(" "));
+    svg.append(shape);
     return svg;
   }
 
@@ -641,6 +656,7 @@ export class ReviewView {
       node.removeEventListener("click", this.onClick);
       node.removeEventListener("keydown", this.onKey);
     }
+    document.removeEventListener("keydown", this.onBodyKey);
     this.closeScreen();
     this.reset();
   }

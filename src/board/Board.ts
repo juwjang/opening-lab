@@ -3,8 +3,9 @@ import { ChessGame, type PromotionPiece } from "../chess/game";
 import { pieceImage, PromotionPicker } from "./PromotionPicker";
 import { catalog, type Opening, type OpeningLine, type TrainingSide } from "../openings/catalog";
 import { isStepProgress, progressKey, recordPractice, recordStepResult, statusAt, type LineProgress } from "../progress/progress";
-import { getAllGames, getAllOpenings, getAllProgress, getAppData, getProgress, requestPersistentStorage, saveGame, saveGameReview, saveOpening, saveProgress, saveSetting } from "../storage/db";
-import { enhanceSelect } from "../ui/themedSelect";
+import { getAllGames, getAllOpenings, getAllProgress, getAppData, getProgress, requestPersistentStorage, saveGame, saveGameReview, saveOpening, saveProgress, saveSetting, type SavedGame } from "../storage/db";
+import { enhanceSegmented, enhanceSelect } from "../ui/themedSelect";
+import { iconButton, ICONS } from "../ui/icons";
 import { attachListPanel, type ListPanel, type PanelItem } from "../ui/listPanel";
 import { REPO_URL } from "../config";
 import { EngineClient } from "../engine/EngineClient";
@@ -17,7 +18,7 @@ import { openingFromPgn } from "../pgn/openingFromPgn";
 import { prepareImportedGame } from "../pgn/gameImport";
 import { buildReviewQueue } from "../progress/ReviewQueue";
 import { reviewContextText, reviewReason } from "../progress/reviewContext";
-import { matchesOpeningQuery, openingPopularityLabel, openingPopularityScore, sortOpenings, type OpeningSort } from "../openings/ranking";
+import { matchesOpeningQuery, sortOpenings, type OpeningSort } from "../openings/ranking";
 import { findNextOpeningLine, type OpeningContinuation } from "../openings/continuation";
 import { rewindTraining } from "../training/rewind";
 import { buildTree, familyKeyOf, familyLines, nodeAt, type Catalogs, type TreeNode } from "../lessons/tree";
@@ -26,6 +27,7 @@ import { buildCourse, findStep, judgeLessonMove, keepReviewRecord, lessonReviewC
 import { analyzeGame, ReviewCancelled } from "../review/analyzeGame";
 import { buildBookSet } from "../openings/bookMoves";
 import { usableReview } from "../review/validate";
+import { replayPgn } from "../review/replay";
 import { ReviewView } from "../review/reviewView";
 import { markColor, toggleMark, type UserMark } from "./userMarks";
 import { DRILLS, DRILL_GROUPS, drillById, effectiveMaxMoves } from "../endgames/drills";
@@ -68,6 +70,7 @@ interface LessonState { familyKey: string; course: Course; root: TreeNode; lesso
 const RETRY_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M6.5 12a5.5 5.5 0 1 0 1.8-4.1" /><path d="M7.9 4.6 8.3 7.9 11.6 7.5" /></svg>';
 const BOOK_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 6.5c2.7-1.2 5.3-1.2 8 .8 2.7-2 5.3-2 8-.8v11c-2.7-1.2-5.3-1.2-8 .8-2.7-2-5.3-2-8-.8Z" /><path d="M12 7.3v11" /></svg>';
 const CHECKING_TITLE = "수를 확인하고 있어요…";
+const LESSON_BOOKMARK = "opening-lab:lesson";
 const MARKER_ICONS: Partial<Record<BoardCue["kind"], string>> = {
   wrong: '<svg viewBox="0 0 24 24" focusable="false"><path d="M7 7 17 17M17 7 7 17" /></svg>',
   correct: '<svg viewBox="0 0 24 24" focusable="false"><path d="m5.5 12.5 4.2 4.2L18.5 7.8" /></svg>',
@@ -142,6 +145,7 @@ export class Board {
   private selected: Square | null = null;
   private legalTargets = new Set<Square>();
   private boardCue: BoardCue[] = [];
+  /** Square whose piece is being carried: its image is hidden while the copy follows the pointer. */
   private dragging: Square | null = null;
   /** True while a drag-and-drop move is applied: the user already carried the piece, so no slide animation. */
   private droppedByDrag = false;
@@ -163,7 +167,9 @@ export class Board {
   private mateTimer: number | null = null;
   private opponentMoveGeneration = 0;
   private persistenceRequested = false;
-  private ai: { side: TrainingSide; difficulty: string; thinking: boolean; openingId: string; lineId: string; startPly: number; saved: boolean; drill?: { id: string; usedHelp: boolean; finished: boolean } } | null = null;
+  private ai: { side: TrainingSide; difficulty: string; thinking: boolean; openingId: string; lineId: string; startPly: number; gameId: string; drill?: { id: string; usedHelp: boolean; finished: boolean } } | null = null;
+  /** The latest unfinished AI game, offered as "이어 두기" in the AI dialog. */
+  private resumable: SavedGame | null = null;
   private puzzle: { puzzle: Puzzle; attempts: number; usedHelp: boolean; finished: boolean; pendingWrong: boolean; replyPlayed?: boolean; evaluating: boolean; pack?: { puzzle: PackPuzzle; step: number; wrong: number } } | null = null;
   private packList: PackPuzzle[] = [];
   private packSelection: { theme?: PackTheme; band?: PackBand } = {};
@@ -199,63 +205,64 @@ export class Board {
       <main class="app-shell">
         <header class="app-header">
           <div class="brand-lockup"><span class="brand-mark">♞</span><div><p class="eyebrow">OPENING LAB</p><h1>오프닝 연습</h1></div></div>
-          <div class="header-note">오늘도 한 수씩, 원하는 만큼</div>
         </header>
         <section class="practice-layout" aria-label="체스 연습판">
           <nav class="left-menu" aria-label="보조 메뉴">
-            <button type="button" class="menu-entry" data-dialog="review-dialog" aria-label="오늘 복습"><span class="menu-icon" aria-hidden="true">🗓️</span><span class="menu-label">오늘 복습</span></button>
-            <button type="button" class="menu-entry" data-dialog="analysis-dialog" aria-label="분석"><span class="menu-icon" aria-hidden="true">📊</span><span class="menu-label">분석</span></button>
-            <button type="button" class="menu-entry" data-dialog="endgame-dialog" aria-label="엔드게임"><span class="menu-icon" aria-hidden="true">♚</span><span class="menu-label">엔드게임</span></button>
-            <button type="button" class="menu-entry" data-dialog="puzzle-dialog" aria-label="퍼즐"><span class="menu-icon" aria-hidden="true">🧩</span><span class="menu-label">퍼즐</span></button>
-            <button type="button" class="menu-entry" data-dialog="ai-dialog" aria-label="AI와 대국"><span class="menu-icon" aria-hidden="true">🤖</span><span class="menu-label">AI와 대국</span></button>
-            <button type="button" class="menu-entry" data-dialog="backup-dialog" aria-label="전체 데이터 백업"><span class="menu-icon" aria-hidden="true">💾</span><span class="menu-label">전체 데이터 백업</span></button>
-            <button type="button" class="menu-entry" data-dialog="about-dialog" aria-label="정보 · 라이선스"><span class="menu-icon" aria-hidden="true">ℹ️</span><span class="menu-label">정보 · 라이선스</span></button>
+            <button type="button" class="menu-entry" data-dialog="review-dialog" aria-label="오늘 복습"><span class="menu-icon">${ICONS.calendar}</span><span class="menu-label">오늘 복습</span></button>
+            <button type="button" class="menu-entry" data-dialog="analysis-dialog" aria-label="분석"><span class="menu-icon">${ICONS.chart}</span><span class="menu-label">분석</span></button>
+            <button type="button" class="menu-entry" data-dialog="endgame-dialog" aria-label="엔드게임"><span class="menu-icon">${ICONS.king}</span><span class="menu-label">엔드게임</span></button>
+            <button type="button" class="menu-entry" data-dialog="puzzle-dialog" aria-label="퍼즐"><span class="menu-icon">${ICONS.puzzle}</span><span class="menu-label">퍼즐</span></button>
+            <button type="button" class="menu-entry" data-dialog="ai-dialog" aria-label="AI와 대국"><span class="menu-icon">${ICONS.robot}</span><span class="menu-label">AI와 대국</span></button>
+            <button type="button" class="menu-entry" data-dialog="backup-dialog" aria-label="전체 데이터 백업"><span class="menu-icon">${ICONS.save}</span><span class="menu-label">전체 데이터 백업</span></button>
+            <button type="button" class="menu-entry" data-dialog="about-dialog" aria-label="정보 · 라이선스"><span class="menu-icon">${ICONS.info}</span><span class="menu-label">정보 · 라이선스</span></button>
           </nav>
           <div class="training-column">
             <section class="panel-card training-card opening-practice-card">
-              <div class="opening-practice-header"><div><p class="eyebrow">OPENING PRACTICE</p><h2>오프닝 수순 연습</h2></div><p class="progress-summary">진도를 불러오는 중…</p></div>
-              <div class="mode-toggle" role="group" aria-label="연습 방식"><button type="button" data-mode="lesson" aria-pressed="false">레슨</button><button type="button" data-mode="line" aria-pressed="true">수순 연습</button></div>
+              <div class="opening-practice-header"><h2>오프닝 수순 연습</h2><p class="progress-summary">진도를 불러오는 중…</p></div>
+              <div class="practice-toggles"><div class="mode-toggle" role="group" aria-label="연습 방식"><button type="button" data-mode="lesson" aria-pressed="false">레슨</button><button type="button" data-mode="line" aria-pressed="true">수순 연습</button></div><select id="side-select" aria-label="연습할 색"><option value="w">백</option><option value="b">흑</option></select></div>
               <div class="opening-practice-controls">
-                <div class="practice-field"><label for="stage-select">학습 단계</label><select id="stage-select"><option value="all">전체 단계</option><option value="기초">기초</option><option value="초급">초급</option><option value="중급">중급</option><option value="고급">고급</option><option value="전문">전문</option></select></div>
-                <div class="practice-field"><label for="opening-sort">정렬 기준</label><select id="opening-sort"><option value="popularity">대표 오프닝부터 · 인기도순</option><option value="recommended">학습 추천순 · 쉬운 단계부터</option><option value="eco">ECO 코드순</option></select></div>
-                <div class="practice-field search-field"><label for="opening-search">오프닝 검색</label><input type="search" id="opening-search" placeholder="한글·영어 이름 또는 ECO 코드" /><p class="opening-results"></p></div>
-                <div class="practice-field"><label for="opening-select">오프닝</label><select id="opening-select"></select></div>
+                <div class="practice-field"><span class="field-label" id="opening-field-label">오프닝</span><button type="button" class="themed-select-button opening-picker" aria-haspopup="dialog" aria-labelledby="opening-field-label opening-picker-text"><span class="opening-picker-text" id="opening-picker-text"><strong class="opening-picker-name"></strong><span class="opening-picker-meta"></span></span><span class="themed-select-caret" aria-hidden="true"></span></button><select id="opening-select" class="themed-select-native" data-themed tabindex="-1" aria-hidden="true"></select></div>
                 <div class="practice-field line-field"><label for="line-select">연습 라인</label><select id="line-select"></select></div>
                 <div class="practice-field lesson-field" hidden><span class="field-label" id="lesson-field-label">레슨</span><button type="button" class="themed-select-button lesson-picker" id="lesson-picker" aria-labelledby="lesson-field-label lesson-picker" hidden><span class="lesson-picker-name">레슨 목록</span> <span class="lesson-picker-summary"></span><span class="themed-select-caret" aria-hidden="true"></span></button><p class="lesson-empty" hidden>이 오프닝에는 연습할 레슨 단계가 없습니다.</p></div>
-                <div class="practice-field"><label for="side-select">연습할 색</label><select id="side-select"><option value="w">백</option><option value="b">흑</option></select></div>
               </div>
-              <div class="opening-practice-actions"><p class="storage-message" role="status"></p><button type="button" class="primary-button start-training">수순 연습 시작</button><div class="training-actions" hidden><button type="button" class="secondary-button retry-line">내 차례로 되돌리기</button><button type="button" class="text-button restart-lesson" hidden>레슨 처음부터 다시</button></div><div class="completion-actions" hidden><p class="completion-status" role="status"></p><div class="lesson-completion" hidden><progress class="lesson-progress" max="1" value="0"></progress><button type="button" class="secondary-button next-lesson-step"></button><button type="button" class="text-button restart-lesson">레슨 처음부터 다시</button></div><button type="button" class="secondary-button next-opening-line" hidden></button><button type="button" class="text-button repeat-completed-line">완료한 수순 다시 연습</button></div></div>
+              <div class="opening-practice-actions"><p class="storage-message" role="status"></p><button type="button" class="primary-button start-training">수순 연습 시작</button><div class="training-actions" hidden>${iconButton("secondary-button retry-line", "retry", "내 차례로 되돌리기")}<button type="button" class="text-button restart-lesson" hidden>레슨 처음부터 다시</button></div><div class="completion-actions" hidden><p class="completion-status" role="status"></p><div class="lesson-completion" hidden><progress class="lesson-progress" max="1" value="0"></progress><button type="button" class="secondary-button next-lesson-step"></button><button type="button" class="text-button restart-lesson">레슨 처음부터 다시</button></div><button type="button" class="secondary-button next-opening-line" hidden></button><button type="button" class="text-button repeat-completed-line">완료한 수순 다시 연습</button></div></div>
             </section>
           </div>
           <div class="board-column">
             <div class="board-frame"><div class="rank-labels" aria-hidden="true"></div><div class="chess-board" role="grid" aria-label="체스판"></div><div class="file-labels" aria-hidden="true"></div></div>
-            <div class="board-footer"><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div><span class="helper-text">말을 끌거나 출발 칸과 도착 칸을 차례로 눌러 두세요.</span></div>
+            <div class="board-footer"><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div>
           </div>
           <aside class="side-panel">
             <section class="panel-card review-context" role="status" hidden><p class="review-context-head"></p><p class="review-context-title"></p><p class="review-context-meta"></p><p class="review-context-reason"></p></section>
-            <section class="panel-card moves-card"><div class="panel-title"><div><p class="eyebrow">MOVE LIST</p><h2>수순</h2></div><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions"><button type="button" class="secondary-button undo-button">한 수 무르기</button><button type="button" class="text-button reset-button">처음부터</button></div></section>
-            <section class="panel-card feedback-card"><p class="eyebrow">MOVE REVIEW</p><h2>수 평가</h2><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><div class="drill-actions" hidden><button type="button" class="secondary-button drill-retry">다시 시도</button><button type="button" class="secondary-button drill-next">다음 연습</button></div><div class="puzzle-actions" hidden><button type="button" class="secondary-button puzzle-reveal">정답 보기</button><button type="button" class="secondary-button puzzle-next">다음 퍼즐</button><button type="button" class="secondary-button puzzle-retry">다시 풀기</button></div><p class="evaluation-detail"></p><button type="button" class="secondary-button hint-button" disabled>보드 힌트 보기</button></section>
+            <section class="panel-card moves-card"><div class="panel-title"><h2>수순</h2><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions">${iconButton("secondary-button undo-button", "undo", "한 수 무르기")}${iconButton("secondary-button reset-button", "restart", "처음부터")}${iconButton("secondary-button resign-button", "flag", "기권", "hidden")}</div></section>
+            <section class="panel-card feedback-card"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><p class="evaluation-detail"></p></section>
             <section class="panel-card opening-lesson-panel"><p class="eyebrow">이번 오프닝의 핵심</p><p class="opening-lesson">오프닝을 고르면 핵심 아이디어를 알려드려요.</p></section>
           </aside>
           <dialog class="feature-dialog review-dialog" aria-label="오늘 복습"><button type="button" class="dialog-close" aria-label="창 닫기">×</button></dialog>
-          <dialog class="feature-dialog analysis-dialog" aria-label="분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><p class="eyebrow">ANALYSIS</p><h2>분석</h2><div class="analysis-hub">
+          <dialog class="feature-dialog analysis-dialog" aria-label="분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>분석</h2><div class="analysis-hub">
             <button type="button" class="secondary-button analysis-choice" data-target="game-review-dialog"><strong>대국 복기</strong><span>저장된 대국과 가져온 PGN을 복기해요</span></button>
             <button type="button" class="secondary-button analysis-choice" data-target="pgn-analysis-dialog"><strong>PGN 대국 분석</strong><span>가져온 PGN을 엔진으로 분석해요</span></button>
             <button type="button" class="secondary-button analysis-choice" data-target="pgn-dialog"><strong>PGN 오프닝 추가</strong><span>PGN을 오프닝 연습 라인으로 저장해요</span></button>
           </div></section></dialog>
-          <dialog class="feature-dialog pgn-analysis-dialog" aria-label="PGN 대국 분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><p class="eyebrow">GAME IMPORT</p><h2>PGN 대국 분석</h2><button type="button" class="secondary-button pga-pick">PGN 파일 불러오기</button><input type="file" class="pga-file" accept=".pgn,text/plain" hidden /><label for="pga-text">PGN 붙여넣기</label><textarea id="pga-text" class="pga-text" rows="8" spellcheck="false"></textarea><label for="pga-side">내가 둔 색</label><select id="pga-side"><option value="w">백</option><option value="b">흑</option><option value="">선택 안 함</option></select><button type="button" class="primary-button pga-start">분석 시작</button><p class="pga-message" role="status"></p></section></dialog>
+          <dialog class="feature-dialog pgn-analysis-dialog" aria-label="PGN 대국 분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>PGN 대국 분석</h2><button type="button" class="secondary-button pga-pick">PGN 파일 불러오기</button><input type="file" class="pga-file" accept=".pgn,text/plain" hidden /><label for="pga-text">PGN 붙여넣기</label><textarea id="pga-text" class="pga-text" rows="8" spellcheck="false"></textarea><label for="pga-side">내가 둔 색</label><select id="pga-side"><option value="w">백</option><option value="b">흑</option><option value="">선택 안 함</option></select><button type="button" class="primary-button pga-start">분석 시작</button><p class="pga-message" role="status"></p></section></dialog>
           <dialog class="feature-dialog game-review-dialog" aria-label="대국 복기"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card game-review-card"></section></dialog>
           <dialog class="feature-dialog analysis-screen" aria-label="게임 리뷰"></dialog>
+          <dialog class="feature-dialog opening-dialog" aria-label="오프닝 선택"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card opening-card"><h2>오프닝 선택</h2><input type="search" id="opening-search" aria-label="오프닝 검색" placeholder="이름 또는 ECO 코드" /><select id="stage-select" aria-label="학습 단계"><option value="all">전체</option><option value="기초">기초</option><option value="초급">초급</option><option value="중급">중급</option><option value="고급">고급</option><option value="전문">전문</option></select><select id="opening-sort" aria-label="정렬 기준"><option value="popularity">대표 오프닝부터</option><option value="recommended">쉬운 단계부터</option><option value="eco">ECO 코드순</option></select><div class="opening-list"></div><p class="opening-results" role="status"></p></section></dialog>
           <dialog class="feature-dialog endgame-dialog" aria-label="엔드게임 연습"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card endgame-card"></section></dialog>
           <dialog class="feature-dialog puzzle-dialog" aria-label="퍼즐"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card puzzle-card"></section></dialog>
-          <dialog class="feature-dialog ai-dialog" aria-label="AI와 대국"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card ai-card"><p class="eyebrow">PLAY AGAINST AI</p><h2>AI와 대국</h2><label for="difficulty-select">난이도</label><select id="difficulty-select">${difficulties.map((level) => `<option value="${level.id}">${level.label}</option>`).join("")}</select><label for="ai-side-select">내 색</label><select id="ai-side-select"><option value="w">백</option><option value="b">흑</option></select><button type="button" class="primary-button start-ai">AI와 대국 시작</button><p class="ai-message">처음부터 AI와 대국해요. 입문·초급은 추정 난이도예요.</p></section></dialog>
-          <dialog class="feature-dialog pgn-dialog" aria-label="PGN 오프닝 추가"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><p class="eyebrow">OPENING IMPORT</p><h2>PGN 오프닝 추가</h2><p class="pgn-message">PGN의 메인라인과 변형을 연습 라인으로 저장합니다.</p><button type="button" class="secondary-button import-pgn">PGN 파일 불러오기</button><input type="file" class="pgn-file" accept=".pgn,text/plain" hidden /></section></dialog>
-          <dialog class="feature-dialog backup-dialog" aria-label="전체 데이터 백업"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><p class="eyebrow">BACKUP</p><h2>전체 데이터 백업</h2><p class="backup-message">설정, 오프닝, 진도, 대국 기록을 JSON 파일로 보관합니다.</p><div class="backup-actions"><button type="button" class="secondary-button export-backup">내보내기</button><button type="button" class="secondary-button import-backup">가져오기</button><button type="button" class="text-button undo-restore">복원 전으로 되돌리기</button><button type="button" class="text-button export-pgn">현재 기보 PGN 저장</button><input type="file" class="backup-file" accept="application/json,.json" hidden /></div></section></dialog>
-          <dialog class="feature-dialog about-dialog" aria-label="정보 · 라이선스"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><p class="eyebrow">ABOUT</p><h2>정보 · 라이선스</h2><p class="backup-message">Opening Lab은 GPL-3.0 라이선스로 공개된 오픈소스예요. 모든 데이터는 이 브라우저 안에만 저장돼요.</p><p class="backup-message">체스 엔진은 Stockfish(GPL-3.0), 오프닝·퍼즐 데이터는 Lichess(CC0), 규칙 처리는 chess.js(BSD-2-Clause), 글꼴은 Google Fonts의 Gowun Batang(SIL OFL)이에요.</p>${REPO_URL ? `<p class="backup-message"><a class="about-link" href="${REPO_URL}/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">전체 고지 사항 보기</a></p>` : ""}</section></dialog>
+          <dialog class="feature-dialog ai-dialog" aria-label="AI와 대국"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card ai-card"><h2>AI와 대국</h2><label for="difficulty-select">난이도</label><select id="difficulty-select">${difficulties.map((level) => `<option value="${level.id}">${level.label}</option>`).join("")}</select><label>내 색</label><select id="ai-side-select" aria-label="내 색"><option value="w">백</option><option value="b">흑</option></select><button type="button" class="primary-button start-ai">AI와 대국 시작</button><button type="button" class="secondary-button resume-ai" hidden></button><p class="ai-message">처음부터 AI와 대국해요. 입문·초급은 추정 난이도예요.</p></section></dialog>
+          <dialog class="feature-dialog pgn-dialog" aria-label="PGN 오프닝 추가"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>PGN 오프닝 추가</h2><p class="pgn-message">PGN의 메인라인과 변형을 연습 라인으로 저장합니다.</p><button type="button" class="secondary-button import-pgn">PGN 파일 불러오기</button><input type="file" class="pgn-file" accept=".pgn,text/plain" hidden /></section></dialog>
+          <dialog class="feature-dialog backup-dialog" aria-label="전체 데이터 백업"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>전체 데이터 백업</h2><p class="backup-message">설정, 오프닝, 진도, 대국 기록을 JSON 파일로 보관합니다.</p><div class="backup-actions"><button type="button" class="secondary-button export-backup">내보내기</button><button type="button" class="secondary-button import-backup">가져오기</button><button type="button" class="text-button undo-restore">복원 전으로 되돌리기</button><button type="button" class="text-button export-pgn">현재 기보 PGN 저장</button><input type="file" class="backup-file" accept="application/json,.json" hidden /></div></section></dialog>
+          <dialog class="feature-dialog about-dialog" aria-label="정보 · 라이선스"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>정보 · 라이선스</h2><p class="backup-message">Opening Lab은 GPL-3.0 라이선스로 공개된 오픈소스예요. 모든 데이터는 이 브라우저 안에만 저장돼요.</p><p class="backup-message">체스 엔진은 Stockfish(GPL-3.0), 오프닝·퍼즐 데이터는 Lichess(CC0), 규칙 처리는 chess.js(BSD-2-Clause), 글꼴은 Google Fonts의 Gowun Batang(SIL OFL)이에요.</p>${REPO_URL ? `<p class="backup-message"><a class="about-link" href="${REPO_URL}/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener noreferrer">전체 고지 사항 보기</a></p>` : ""}</section></dialog>
         </section>
         <div class="board-status" role="status" aria-live="polite"></div>
       </main>`;
+    const kingFace = (option: HTMLOptionElement) => `<img class="side-king" src="${pieceImage(option.value as TrainingSide, "k")}" alt="" />`;
+    enhanceSegmented(this.root.querySelector<HTMLSelectElement>("#side-select")!, kingFace);
+    enhanceSegmented(this.root.querySelector<HTMLSelectElement>("#ai-side-select")!, kingFace);
+    enhanceSegmented(this.root.querySelector<HTMLSelectElement>("#stage-select")!);
     this.root.querySelectorAll<HTMLSelectElement>("select").forEach(enhanceSelect);
+    this.wireOpeningPicker();
     this.lessonPanel = attachListPanel(this.root.querySelector<HTMLButtonElement>(".lesson-picker")!, () => { const lesson = (this.training ?? this.completedTraining)?.lesson; return this.lessonEntries.map(({ familyKey, index, item }) => ({ ...item, selected: lesson?.familyKey === familyKey && lesson.lessonIndex === index })); }, { maxHeight: 360 });
     this.boardElement = this.root.querySelector<HTMLDivElement>(".chess-board")!;
     this.statusElement = this.root.querySelector<HTMLDivElement>(".board-status")!;
@@ -264,7 +271,7 @@ export class Board {
     this.movesElement = this.root.querySelector<HTMLOListElement>(".move-list")!;
     const reviewCard = document.createElement("section");
     reviewCard.className = "panel-card review-card";
-    reviewCard.innerHTML = '<p class="eyebrow">SPACED REVIEW</p><h2>오늘 복습</h2><p class="review-summary">복습 대상을 불러오는 중…</p><button type="button" class="secondary-button review-next">다음 복습 시작</button>';
+    reviewCard.innerHTML = '<h2>오늘 복습</h2><p class="review-summary">복습 대상을 불러오는 중…</p><button type="button" class="secondary-button review-next">다음 복습 시작</button>';
     this.root.querySelector<HTMLDialogElement>(".review-dialog")!.append(reviewCard);
     reviewCard.querySelector<HTMLButtonElement>(".review-next")!.addEventListener("click", () => { void this.beginNextReview(); this.closeFeatureDialogs(); });
     this.root.querySelectorAll<HTMLButtonElement>(".menu-entry").forEach((button) => button.addEventListener("click", () => this.openFeatureDialog(button.dataset.dialog)));
@@ -288,9 +295,12 @@ export class Board {
     });
     this.root.querySelector<HTMLSelectElement>("#difficulty-select")!.addEventListener("change", (event) => void saveSetting("difficulty", (event.currentTarget as HTMLSelectElement).value));
     void this.refreshProgress();
-    void this.loadSettings();
+    void this.loadSettings().then(() => this.resumeLesson());
+    // pagehide covers reload and close; visibilitychange covers a phone killing the tab in the background.
+    window.addEventListener("pagehide", () => this.saveLessonBookmark());
+    document.addEventListener("visibilitychange", () => this.saveLessonBookmark());
     this.root.querySelector<HTMLButtonElement>(".start-training")!.addEventListener("click", () => this.startTraining());
-    this.root.querySelectorAll<HTMLButtonElement>(".mode-toggle button").forEach((button) => button.addEventListener("click", () => {
+    this.root.querySelectorAll<HTMLButtonElement>(".mode-toggle button[data-mode]").forEach((button) => button.addEventListener("click", () => {
       const mode = button.dataset.mode === "lesson" ? "lesson" : "line";
       if (mode === this.practiceMode) return;
       this.stopLessonStep();
@@ -302,6 +312,8 @@ export class Board {
     this.root.querySelector<HTMLButtonElement>(".next-opening-line")!.addEventListener("click", () => this.continueToNextOpeningLine());
     this.root.querySelector<HTMLButtonElement>(".repeat-completed-line")!.addEventListener("click", () => this.repeatCompletedTraining());
     this.root.querySelector<HTMLButtonElement>(".start-ai")!.addEventListener("click", () => { this.startAI(); this.closeFeatureDialogs(); });
+    this.root.querySelector<HTMLButtonElement>(".resume-ai")!.addEventListener("click", () => { if (this.resumable) this.startAI(this.resumable); this.closeFeatureDialogs(); });
+    this.root.querySelector<HTMLButtonElement>(".resign-button")!.addEventListener("click", () => this.resignAI());
     this.root.querySelector<HTMLButtonElement>(".export-pgn")!.addEventListener("click", () => this.downloadCurrentPgn());
     const backupMessage = this.root.querySelector<HTMLElement>(".backup-message")!;
     const backupFile = this.root.querySelector<HTMLInputElement>(".backup-file")!;
@@ -418,6 +430,35 @@ export class Board {
     });
   }
 
+  private wireOpeningPicker(): void {
+    const select = this.root.querySelector<HTMLSelectElement>("#opening-select")!;
+    const search = this.root.querySelector<HTMLInputElement>("#opening-search")!;
+    const list = this.root.querySelector<HTMLElement>(".opening-list")!;
+    const pick = (id: string | undefined) => {
+      if (!id) return;
+      this.closeFeatureDialogs();
+      if (id === select.value) return;
+      select.value = id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    this.root.querySelector<HTMLButtonElement>(".opening-picker")!.addEventListener("click", () => {
+      this.openFeatureDialog("opening-dialog");
+      list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
+      if (matchMedia("(hover:hover)").matches) search.focus(); // a phone would cover the list with its keyboard
+    });
+    list.addEventListener("click", (event) => pick((event.target as Element).closest<HTMLElement>(".opening-option")?.dataset.id));
+    search.addEventListener("keydown", (event) => { if (event.key === "Enter") pick(list.querySelector<HTMLElement>(".opening-option")?.dataset.id); });
+    // ↑↓ walks from the search box through the list and back.
+    this.root.querySelector<HTMLElement>(".opening-card")!.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const options = [...list.querySelectorAll<HTMLElement>(".opening-option")];
+      const at = options.indexOf(event.target as HTMLElement);
+      if (at < 0 && event.target !== search) return;
+      event.preventDefault();
+      (options[at + (event.key === "ArrowDown" ? 1 : -1)] ?? (event.key === "ArrowUp" ? search : null))?.focus();
+    });
+  }
+
   private openFeatureDialog(dialogClass: string | undefined): void {
     if (!dialogClass) return;
     const dialog = this.root.querySelector<HTMLDialogElement>(`dialog.${dialogClass}`);
@@ -426,6 +467,20 @@ export class Board {
     if (dialogClass === "game-review-dialog") void this.openGameReview();
     if (dialogClass === "endgame-dialog") void this.openEndgames();
     if (dialogClass === "puzzle-dialog") void this.openPuzzles();
+    if (dialogClass === "ai-dialog") void this.refreshResumable();
+  }
+
+  private async refreshResumable(): Promise<void> {
+    const button = this.root.querySelector<HTMLButtonElement>(".resume-ai")!;
+    button.hidden = true;
+    // Only AI games record a difficulty; the game on the board is already being played.
+    const game = (await getAllGames().catch(() => [])).find((g) => g.result === "*" && g.side && g.difficulty && g.id !== this.ai?.gameId);
+    const plies = game && replayPgn(game.pgn)?.moves.length;
+    this.resumable = plies ? game : null;
+    if (!game || !plies) return;
+    const level = difficulties.find((item) => item.id === game.difficulty)?.label ?? "";
+    button.textContent = `이어 두기 · ${new Date(game.playedAt).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" })} · ${level ? `${level} · ` : ""}${plies}반수`;
+    button.hidden = false;
   }
 
   private async openPuzzles(): Promise<void> {
@@ -444,17 +499,18 @@ export class Board {
       message.textContent = "퍼즐을 불러오지 못했습니다.";
       list.replaceChildren(message);
     }
-    card.replaceChildren(title, list, this.buildPackSection());
+    const mine = document.createElement("h3");
+    mine.textContent = "내 대국에서";
+    card.replaceChildren(title, this.buildPackSection(), mine, list);
   }
 
   private buildPackSection(): HTMLElement {
     const section = document.createElement("div");
     section.className = "puzzle-pack";
-    const heading = document.createElement("h3");
-    heading.textContent = "일반 퍼즐";
     const status = document.createElement("p");
+    status.setAttribute("role", "status");
     status.textContent = "퍼즐을 불러오는 중…";
-    section.append(heading, status);
+    section.append(status);
     void this.fillPackSection(section, status);
     return section;
   }
@@ -463,47 +519,54 @@ export class Board {
     let pack: PackPuzzle[];
     try { pack = await loadPack(); } catch { status.textContent = "퍼즐 모음을 불러오지 못했습니다."; return; }
     const solved = packSolvedIds(await this.allProgress());
-    const makeSelect = (text: string, options: [string, string][], current: string | undefined) => {
-      const label = document.createElement("label");
-      label.textContent = `${text} `;
-      const select = document.createElement("select");
-      for (const [value, name] of [["", "전체"], ...options]) {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = name;
-        select.append(option);
-      }
-      select.value = current ?? "";
-      label.append(select);
-      enhanceSelect(select);
-      return { label, select };
-    };
-    const theme = makeSelect("주제", PACK_THEMES.map((id): [string, string] => [id, THEME_LABELS[id]]), this.packSelection.theme);
-    const band = makeSelect("난이도", (Object.keys(BAND_LABELS) as PackBand[]).map((id): [string, string] => [id, BAND_LABELS[id]]), this.packSelection.band);
-    const summary = document.createElement("p");
+    const themes = document.createElement("div");
+    themes.className = "puzzle-themes";
+    const bands = document.createElement("div");
+    bands.className = "mode-toggle";
+    bands.setAttribute("role", "group");
+    bands.setAttribute("aria-label", "난이도");
     const start = document.createElement("button");
     start.type = "button";
-    start.className = "secondary-button";
+    start.className = "primary-button";
     start.textContent = "시작";
     let list: PackPuzzle[] = [];
+    const counts: (() => void)[] = [];
     const update = () => {
-      this.packSelection = { theme: (theme.select.value || undefined) as PackTheme | undefined, band: (band.select.value || undefined) as PackBand | undefined };
       list = filterPack(pack, this.packSelection);
-      summary.textContent = `조건에 맞는 퍼즐 ${list.length}개 · 푼 것 ${list.filter((p) => solved.has(p.id)).length}/${list.length}`;
       start.disabled = list.length === 0;
+      status.textContent = "";
+      counts.forEach((run) => run());
     };
-    theme.select.addEventListener("change", update);
-    band.select.addEventListener("change", update);
+    const choice = (parent: HTMLElement, key: "theme" | "band", value: PackTheme | PackBand | undefined, text: string) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = text;
+      button.addEventListener("click", () => { this.packSelection = { ...this.packSelection, [key]: value }; update(); });
+      counts.push(() => button.setAttribute("aria-pressed", String(this.packSelection[key] === value)));
+      parent.append(button);
+      return button;
+    };
+    for (const id of [undefined, ...PACK_THEMES]) {
+      const button = choice(themes, "theme", id, id ? THEME_LABELS[id] : "전체");
+      button.className = "secondary-button puzzle-theme";
+      const count = document.createElement("span");
+      count.className = "puzzle-theme-count";
+      button.append(count);
+      counts.push(() => {
+        const inTheme = filterPack(pack, { theme: id, band: this.packSelection.band });
+        count.textContent = `${inTheme.filter((p) => solved.has(p.id)).length}/${inTheme.length}`;
+      });
+    }
+    for (const id of [undefined, ...(Object.keys(BAND_LABELS) as PackBand[])]) choice(bands, "band", id, id ? BAND_LABELS[id] : "전체");
     start.addEventListener("click", () => {
       const next = nextUnsolved(list, solved);
-      if (!next) { summary.textContent = "이 조건의 퍼즐을 모두 풀었어요."; return; }
+      if (!next) { status.textContent = "이 조건의 퍼즐을 모두 풀었어요."; return; }
       this.packList = list;
       this.closeFeatureDialogs();
       void this.startPack(next.id);
     });
     update();
-    status.remove();
-    section.append(theme.label, band.label, summary, start);
+    section.replaceChildren(themes, bands, status, start);
   }
 
   private packView(pack: PackPuzzle, step: number, fen: string): Puzzle {
@@ -693,7 +756,7 @@ export class Board {
     this.userMarks = [];
     this.clearSelection();
     this.boardOrientation = drill.side;
-    this.ai = { side: drill.side, difficulty: "3190", thinking: false, openingId: endgameOpeningId(drill.id), lineId: "drill", startPly: 0, saved: true, drill: { id: drill.id, usedHelp: false, finished: false } };
+    this.ai = { side: drill.side, difficulty: "3190", thinking: false, openingId: endgameOpeningId(drill.id), lineId: "drill", startPly: 0, gameId: "", drill: { id: drill.id, usedHelp: false, finished: false } };
     this.botEngine ??= new EngineClient();
     this.analysisEngine ??= new EngineClient();
     this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
@@ -894,14 +957,14 @@ export class Board {
         const hintTint = isHintedPiece && piece
           ? `<span class="piece-hint-tint" aria-hidden="true" style="--hint-piece-image:url('${pieceImage(piece.color, piece.type)}')"></span>`
           : "";
-        const selected = square === this.selected ? " is-selected" : "";
+        const selected = `${square === this.selected ? " is-selected" : ""}${square === this.dragging ? " is-drag-source" : ""}`;
         const target = this.legalTargets.has(square) ? " is-legal-target" : "";
         const lastMove = last && (last.from === square || last.to === square) ? " is-last-move" : "";
         const cuesHere = this.boardCue.filter((cue) => cue.kind === "hint" ? cue.from === square : cue.from === square || cue.to === square);
         const cueClasses = cuesHere.map((cue) => ` is-cue-${cue.kind}${cue.from === square ? " is-cue-source" : ""}${cue.kind !== "hint" && cue.to === square ? " is-cue-target" : ""}`).join("");
         const markerCue = this.boardCue.find((cue) => cue.to === square && MARKER_ICONS[cue.kind]);
         const badge = markerCue ? `<span class="square-feedback-marker" aria-hidden="true">${MARKER_ICONS[markerCue.kind]}</span>` : "";
-        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" draggable="${Boolean(piece && piece.color === turn)}">${occupied}${hintTint}${badge}</button>`);
+        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" data-grab="${Boolean(piece && piece.color === turn)}">${occupied}${hintTint}${badge}</button>`);
       }
     }
     // Any position change (move, undo, reset, lesson/training start) drops the user's marks.
@@ -930,6 +993,9 @@ export class Board {
     this.root.querySelector<HTMLElement>(".turn-label")!.textContent = this.game.isGameOver ? this.game.outcome : turnText;
     this.root.querySelector<HTMLElement>(".move-count")!.textContent = `${this.game.history.length}수`;
     this.root.querySelector<HTMLButtonElement>(".undo-button")!.disabled = this.inputLocked || this.game.history.length <= (this.training?.floor ?? 0) || Boolean(this.ai?.drill?.finished) || Boolean(this.puzzle && !this.puzzle.pendingWrong);
+    const resign = this.root.querySelector<HTMLButtonElement>(".resign-button")!;
+    resign.hidden = !this.ai || Boolean(this.ai.drill);
+    resign.disabled = this.game.isGameOver || !this.aiGameStarted;
     this.root.querySelector<HTMLButtonElement>(".hint-button")!.disabled = this.puzzle
       ? this.puzzle.finished || this.puzzle.evaluating
       : this.ai
@@ -1057,7 +1123,7 @@ export class Board {
     else analysis = this.analyzeMove(this.pendingAnalysis);
     if (training && lessonJudgement === "alternative") this.showLessonVerdict(training, "alternative", from, to, move.san, beforeFen, path, playedUci);
     else if (training && lessonJudgement === "pending") void this.judgeOutsideTree(training, generation, analysis, from, to, move.san, beforeFen, path, playedUci);
-    if (this.ai && this.game.isGameOver) void this.saveCompletedAiGame();
+    if (this.ai) void this.saveAiGame();
   }
 
   /** Existing wrong-move flow: keep the move, show the recommendation, then the engine's refutation. */
@@ -1156,6 +1222,7 @@ export class Board {
       const square = cell.dataset.square as Square;
       cell.classList.toggle("is-selected", square === this.selected);
       cell.classList.toggle("is-legal-target", this.legalTargets.has(square));
+      cell.classList.toggle("is-drag-source", square === this.dragging);
     });
     this.cellKey = ""; // classes now differ from cellHtml
   }
@@ -1227,7 +1294,7 @@ export class Board {
   private applyPracticeMode(mode: "lesson" | "line"): void {
     this.practiceMode = mode;
     const lesson = mode === "lesson";
-    this.root.querySelectorAll<HTMLButtonElement>(".mode-toggle button").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
+    this.root.querySelectorAll<HTMLButtonElement>(".mode-toggle button[data-mode]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mode === mode)));
     this.root.querySelector<HTMLElement>(".line-field")!.hidden = lesson;
     this.root.querySelector<HTMLElement>(".lesson-field")!.hidden = !lesson;
     this.lessonPanel?.close();
@@ -1375,6 +1442,7 @@ export class Board {
       side, index: step.start, floor: step.start, offLine: false, offLineReplyPlayed: false, usedHint: false,
       lesson: { familyKey, course, root: entry.root, lessonIndex, stepIndex, mistake: false, review },
     };
+    this.saveLessonBookmark();
     const myTurn = this.game.turn === side;
     const reached = step.start ? `${this.game.history.join(" ")}까지 자동으로 뒀어요. ` : "";
     this.showCoachFeedback("info", "레슨", `레슨 ${lessonIndex + 1} · ${stepIndex + 1}/${lesson.steps.length}단계 · ${step.openingName}\n${reached}${myTurn ? "내 차례예요." : "상대가 먼저 둬요."}`);
@@ -1397,6 +1465,7 @@ export class Board {
     const hasNextLesson = Boolean(state.course.lessons[state.lessonIndex + 1]);
     this.completedTraining = training;
     this.training = null;
+    this.saveLessonBookmark();
     this.showTrainingActions(false);
     this.showCompletionActions(true);
     this.root.querySelector<HTMLElement>(".next-opening-line")!.hidden = true;
@@ -1469,6 +1538,32 @@ export class Board {
       if (state.review) this.endReviewSession();
       status.textContent = "진도를 저장하지 못했어요. 브라우저 저장소 설정을 확인해 주세요.";
     }
+  }
+
+  /** Remembers the lesson step on screen (this browser only, not part of backups); cleared when no lesson is open. */
+  private saveLessonBookmark(): void {
+    const training = this.training ?? this.completedTraining;
+    const lesson = training?.lesson;
+    try {
+      if (!training || !lesson || lesson.review) localStorage.removeItem(LESSON_BOOKMARK);
+      else localStorage.setItem(LESSON_BOOKMARK, JSON.stringify({ familyKey: lesson.familyKey, side: training.side, lessonIndex: lesson.lessonIndex, stepIndex: lesson.stepIndex, done: !this.training }));
+    } catch { /* storage blocked: the lesson just does not resume */ }
+  }
+
+  /** After a reload: reopens the bookmarked step, or the one after it when that step was already finished. */
+  private resumeLesson(): void {
+    let mark: { familyKey?: unknown; side?: unknown; lessonIndex?: unknown; stepIndex?: unknown; done?: unknown } | null = null;
+    try { mark = JSON.parse(localStorage.getItem(LESSON_BOOKMARK) ?? "null"); } catch { return; }
+    const opening = this.selectedOpening();
+    if (!mark || typeof mark.familyKey !== "string" || !Number.isInteger(mark.lessonIndex) || !Number.isInteger(mark.stepIndex)) return;
+    if (this.training || this.ai || this.puzzle || this.practiceMode !== "lesson" || !opening || mark.side !== this.selectedSide() || familyKeyOf(opening, this.catalogs) !== mark.familyKey) return;
+    const lessonIndex = mark.lessonIndex as number;
+    const stepIndex = mark.stepIndex as number;
+    const lesson = this.courseFor(mark.familyKey, mark.side as TrainingSide).course.lessons[lessonIndex];
+    if (!lesson) return;
+    if (!mark.done) this.startLessonStep(mark.familyKey, lessonIndex, stepIndex, false);
+    else if (stepIndex + 1 < lesson.steps.length) this.startLessonStep(mark.familyKey, lessonIndex, stepIndex + 1, false);
+    else void this.openLesson(mark.familyKey, lessonIndex + 1);
   }
 
   private restartLesson(): void {
@@ -1619,51 +1714,70 @@ export class Board {
   /** Square input is delegated: squares are replaced by renderPosition, so per-square listeners would be lost. */
   private wireBoardInput(): void {
     const squareOf = (event: Event) => (event.target as Element | null)?.closest<HTMLElement>(".board-square") ?? null;
+    let suppressClick = false;
     this.boardElement.addEventListener("click", (event) => {
+      if (suppressClick) return; // the click that ends a drag is not a second input
       const cell = squareOf(event);
       if (cell) this.handleSquareClick(cell.dataset.square as Square);
     });
-    this.boardElement.addEventListener("dragstart", (event) => {
-      const cell = squareOf(event);
-      if (!cell) return;
-      if (this.inputLocked) { event.preventDefault(); return; }
-      const from = cell.dataset.square as Square;
-      this.dragging = from;
-      this.selectPiece(from);
-      this.updateSelectionHighlights();
-      event.dataTransfer?.setData("text/plain", this.dragging);
-      if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = "move";
-        const image = cell.querySelector<HTMLImageElement>(".piece-image");
-        if (image) {
-          const bounds = image.getBoundingClientRect();
-          event.dataTransfer.setDragImage(image, bounds.width / 2, bounds.height / 2);
-        }
-      }
-    });
-    this.boardElement.addEventListener("dragend", () => {
-      const from = this.dragging;
+    // The app draws the carried piece itself. The browser's native drag image stopped rendering on a long-open tab and a reload did not bring it back.
+    // shortcut: mouse and pen only, touch keeps tap-tap so the page still scrolls; upgrade with touch-action:none on the board.
+    let drag: { from: Square; id: number; x: number; y: number; ghost: HTMLImageElement | null } | null = null;
+    const place = (ghost: HTMLImageElement, event: PointerEvent) => {
+      ghost.style.transform = `translate(${event.clientX - ghost.width / 2}px, ${event.clientY - ghost.height / 2}px)`;
+    };
+    const finish = (event: PointerEvent, drop: boolean) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const { from, ghost } = drag;
+      drag = null;
+      if (!ghost) return; // never left the square: the click handler takes it
+      ghost.remove();
       this.dragging = null;
-      if (from && this.selected === from) {
-        this.clearSelection();
-        this.renderPosition();
+      this.boardElement.classList.remove("is-dragging");
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 0);
+      const under = drop ? document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>(".board-square") : null;
+      const to = under && this.boardElement.contains(under) ? under.dataset.square as Square : from;
+      if (to !== from) {
+        this.droppedByDrag = true;
+        try { this.tryMove(from, to); } finally { this.droppedByDrag = false; }
       }
-    });
-    this.boardElement.addEventListener("dragover", (event) => { if (squareOf(event)) event.preventDefault(); });
-    this.boardElement.addEventListener("drop", (event) => {
-      const cell = squareOf(event);
-      if (!cell) return;
-      event.preventDefault();
-      const from = this.dragging ?? (event.dataTransfer?.getData("text/plain") as Square);
-      const to = cell.dataset.square as Square;
-      this.droppedByDrag = true;
-      try { this.tryMove(from, to); } finally { this.droppedByDrag = false; }
       if (this.selected === from) {
         this.clearSelection();
         this.renderPosition();
       }
-      this.dragging = null;
+      this.boardElement.querySelector(".is-drag-source")?.classList.remove("is-drag-source");
+    };
+    this.boardElement.addEventListener("pointerdown", (event) => {
+      if (drag || event.button !== 0 || !event.isPrimary || event.pointerType === "touch" || this.inputLocked) return;
+      const cell = squareOf(event);
+      if (cell?.dataset.grab === "true") drag = { from: cell.dataset.square as Square, id: event.pointerId, x: event.clientX, y: event.clientY, ghost: null };
     });
+    this.boardElement.addEventListener("pointermove", (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (!drag.ghost) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return; // a shaky click is still a click
+        const source = this.boardElement.querySelector<HTMLImageElement>(`.board-square[data-square="${drag.from}"] .piece-image`);
+        if (!source) { drag = null; return; }
+        const bounds = source.getBoundingClientRect();
+        const ghost = source.cloneNode() as HTMLImageElement;
+        ghost.className = "piece-ghost";
+        ghost.alt = "";
+        ghost.width = bounds.width;
+        ghost.height = bounds.height;
+        document.body.append(ghost);
+        drag.ghost = ghost;
+        this.dragging = drag.from;
+        this.selectPiece(drag.from);
+        this.updateSelectionHighlights();
+        this.boardElement.classList.add("is-dragging");
+        this.boardElement.setPointerCapture(event.pointerId); // keep following the pointer outside the board
+      }
+      place(drag.ghost, event);
+    });
+    this.boardElement.addEventListener("pointerup", (event) => finish(event, true));
+    this.boardElement.addEventListener("pointercancel", (event) => finish(event, false));
+    this.boardElement.addEventListener("lostpointercapture", (event) => finish(event, false));
   }
 
   private wireUserMarks(): void {
@@ -1785,8 +1899,8 @@ export class Board {
     panel.hidden = false;
     panel.dataset.state = state;
     const icon = panel.querySelector<HTMLElement>(".coach-icon")!;
-    if (state === "good") icon.innerHTML = RETRY_ICON;
-    else icon.textContent = state === "wrong" ? "×" : state === "correct" ? "✓" : state === "hint" ? "✦" : state === "alternative" ? "📖" : "♟";
+    if (state === "good" || state === "alternative") icon.innerHTML = state === "good" ? RETRY_ICON : BOOK_ICON;
+    else icon.textContent = state === "wrong" ? "×" : state === "correct" ? "✓" : state === "hint" ? "✦" : "♟\uFE0E";
     // Every coach message of a running review step carries the session position.
     const session = this.training?.lesson?.review ? this.reviewSession : null;
     panel.querySelector<HTMLElement>(".coach-title")!.textContent = session ? `복습 ${session.done + 1}/${session.total} · ${title}` : title;
@@ -1938,6 +2052,9 @@ export class Board {
       const option = document.createElement("option"); option.value = line.lineId; option.textContent = line.title; return option;
     }));
     select.value = opening.lines.some((line) => line.lineId === prior) ? prior : opening.lines[0].lineId;
+    this.root.querySelector<HTMLElement>(".opening-picker-name")!.textContent = opening.name;
+    this.root.querySelector<HTMLElement>(".opening-picker-meta")!.textContent = `${opening.eco} · ${opening.stage}`;
+    this.root.querySelectorAll<HTMLElement>(".opening-option").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.id === opening.openingId)));
     this.updateOpeningLesson();
     void this.refreshLessonList();
   }
@@ -1951,19 +2068,26 @@ export class Board {
     const order = this.root.querySelector<HTMLSelectElement>("#opening-sort")!.value as OpeningSort;
     const matches = sortOpenings(this.availableOpenings.filter((opening) => (stage === "all" || opening.stage === stage) && matchesOpeningQuery(opening, query)), order);
     const openings = matches.slice(0, 250);
-    const selectedMatch = matches.find((opening) => opening.openingId === current);
-    if (selectedMatch && !openings.some((opening) => opening.openingId === current)) openings[openings.length - 1] = selectedMatch;
-    const note = order === "popularity" ? " · 대표 오프닝 추천 순위(실시간 사용률 통계 아님)" : "";
-    this.root.querySelector<HTMLElement>(".opening-results")!.textContent = `${matches.length > 250 ? `검색 결과 ${matches.length}개 중 250개 표시 · 더 좁혀 검색하세요.` : `검색 결과 ${matches.length}개`}${note}`;
-    select.replaceChildren(...openings.map((opening) => {
-      const option = document.createElement("option");
-      option.value = opening.openingId;
-      const score = openingPopularityScore(opening);
-      const popularity = score >= 55 ? ` · ${openingPopularityLabel(score)}` : "";
-      option.textContent = `${opening.name} · ${opening.eco} · ${opening.stage}${popularity}`;
-      return option;
+    const kept = this.availableOpenings.find((opening) => opening.openingId === current) ?? openings[0] ?? this.availableOpenings[0];
+    this.root.querySelector<HTMLElement>(".opening-results")!.textContent = !matches.length ? "맞는 오프닝이 없어요." : matches.length > 250 ? "250개까지만 보여요. 검색해서 좁혀 보세요." : "";
+    // The hidden select always holds the chosen opening, so filtering the list never changes the selection.
+    select.replaceChildren(...[...new Set(kept ? [kept, ...openings] : openings)].map((opening) => new Option(opening.name, opening.openingId)));
+    select.value = kept?.openingId ?? "";
+    this.root.querySelector<HTMLElement>(".opening-list")!.replaceChildren(...openings.map((opening) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "opening-option";
+      button.dataset.id = opening.openingId;
+      button.setAttribute("aria-pressed", String(opening === kept));
+      const name = document.createElement("span");
+      name.className = "opening-option-name";
+      name.textContent = opening.name;
+      const meta = document.createElement("span");
+      meta.className = "opening-option-meta";
+      meta.textContent = `${opening.eco} · ${opening.stage}`;
+      button.append(name, meta);
+      return button;
     }));
-    select.value = openings.some((opening) => opening.openingId === current) ? current : openings[0]?.openingId ?? "";
     this.refreshLines();
     void this.refreshProgress();
   }
@@ -2150,20 +2274,22 @@ export class Board {
     this.showCompletionActions(false);
   }
 
-  private startAI(): void {
+  /** Starts a new AI game, or picks a saved unfinished one back up where it stopped. */
+  private startAI(resume?: SavedGame): void {
     this.resetForAIGame();
     this.game.reset(); this.userMarks = [];
+    for (const { uci } of (resume && replayPgn(resume.pgn)?.moves) || []) this.game.move(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as PromotionPiece | undefined);
     this.clearSelection();
-    const side = this.root.querySelector<HTMLSelectElement>("#ai-side-select")!.value as TrainingSide;
+    const side = resume?.side ?? this.root.querySelector<HTMLSelectElement>("#ai-side-select")!.value as TrainingSide;
     this.boardOrientation = side;
-    const difficulty = this.root.querySelector<HTMLSelectElement>("#difficulty-select")!.value;
-    this.ai = { side, difficulty, thinking: false, openingId: "", lineId: "", startPly: 0, saved: false };
+    const difficulty = resume?.difficulty ?? this.root.querySelector<HTMLSelectElement>("#difficulty-select")!.value;
+    this.ai = { side, difficulty, thinking: false, openingId: "", lineId: "", startPly: resume?.startPly ?? 0, gameId: resume?.id ?? crypto.randomUUID() };
     this.botEngine ??= new EngineClient();
     this.analysisEngine ??= new EngineClient();
     this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
     this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
     this.root.querySelector<HTMLElement>(".review-coach")!.hidden = true;
-    this.aiMessage("처음부터 AI와 대국해요."); this.announce("새 AI 대국을 시작했어요.");
+    this.aiMessage(resume ? "저장된 대국을 이어서 둬요." : "처음부터 AI와 대국해요."); this.announce(resume ? "저장된 대국을 이어서 둬요." : "새 AI 대국을 시작했어요.");
     this.renderPosition();
     if (this.game.turn !== side) void this.playAI();
   }
@@ -2216,7 +2342,7 @@ export class Board {
       this.announce(this.game.isGameOver ? this.game.outcome : `AI ${move.san} · 당신의 차례`);
       this.checkDrill();
       if (this.pendingAnalysis) void this.analyzeMove(this.pendingAnalysis);
-      if (this.game.isGameOver) void this.saveCompletedAiGame();
+      void this.saveAiGame();
     } catch (error) {
       if (this.ai !== ai || generation !== this.gameGeneration) return;
       ai.thinking = false;
@@ -2321,19 +2447,33 @@ export class Board {
     return this.game.outcome.includes("승리") ? (this.game.turn === "w" ? "0-1" : "1-0") : "1/2-1/2";
   }
 
-  private async saveCompletedAiGame(): Promise<void> {
+  /** A game is kept once the user has made a move in it. */
+  private get aiGameStarted(): boolean {
     const ai = this.ai;
-    if (!ai || ai.drill || ai.saved || !this.game.isGameOver) return;
-    ai.saved = true;
-    const result = this.gameResult();
-    const pgn = `[Event "${ai.openingId || "Opening Lab"}"]\n[Result "${result}"]\n\n${this.game.pgn.replace(/\s*(\*|1-0|0-1|1\/2-1\/2)$/, "")}${this.game.history.length ? " " : ""}${result}`;
-    try {
-      await saveGame({ id: crypto.randomUUID(), playedAt: new Date().toISOString(), openingId: ai.openingId || undefined, pgn, result, side: ai.side, startPly: ai.startPly });
-      this.aiMessage(`${this.game.outcome} · 대국 기록을 저장했습니다.`);
-    } catch {
-      ai.saved = false;
-      this.aiMessage(`${this.game.outcome} · 대국 기록을 저장하지 못했습니다.`);
-    }
+    return Boolean(ai && !ai.drill && this.game.history.length >= (ai.side === "w" ? 1 : 2));
+  }
+
+  /** Writes the AI game after every move, so one that is abandoned or cut off by a reload can still be resumed and reviewed. */
+  private async saveAiGame(result = this.gameResult()): Promise<void> {
+    const ai = this.ai;
+    if (!ai || !this.aiGameStarted) return;
+    const outcome = this.game.outcome; // empty while the game is still going
+    const pgn = `[Event "${ai.openingId || "Opening Lab"}"]\n[Result "${result}"]\n\n${this.game.pgn.replace(/\s*(\*|1-0|0-1|1\/2-1\/2)$/, "")} ${result}`;
+    // Rewriting the record drops a review of the shorter game, which no longer matches.
+    const saved = await saveGame({ id: ai.gameId, playedAt: new Date().toISOString(), openingId: ai.openingId || undefined, pgn, result, side: ai.side, startPly: ai.startPly, difficulty: ai.difficulty }).then(() => true, () => false);
+    if (outcome && this.ai === ai) this.aiMessage(`${outcome} · 대국 기록을 ${saved ? "저장했습니다" : "저장하지 못했습니다"}.`);
+  }
+
+  private resignAI(): void {
+    const ai = this.ai;
+    if (!ai || this.game.isGameOver || !this.aiGameStarted || !window.confirm("기권할까요? 지금까지 둔 수는 대국 복기에 저장돼요.")) return;
+    void this.saveAiGame(ai.side === "w" ? "0-1" : "1-0");
+    this.botEngine?.stop();
+    this.cancelAI(); // the board stays as a free board at the final position
+    this.clearSelection();
+    this.renderPosition();
+    this.showCoachFeedback("info", "기권했어요", "대국 기록을 저장했어요. 분석 메뉴의 대국 복기에서 볼 수 있어요.");
+    this.announce("기권했어요. 대국 기록을 저장했어요.");
   }
 
   private undoAI(): void {
@@ -2347,6 +2487,7 @@ export class Board {
     this.game.undo();
     while (this.game.turn !== ai.side && this.game.history.length) this.game.undo();
     ai.startPly = Math.min(ai.startPly, this.game.history.length);
+    void this.saveAiGame();
     this.clearSelection();
     this.renderPosition();
     if (this.game.turn !== ai.side) void this.playAI();

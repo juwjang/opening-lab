@@ -103,3 +103,34 @@ export function enhanceSelect(select: HTMLSelectElement): void {
   select.form?.addEventListener("reset", () => setTimeout(sync));
   sync();
 }
+
+/** Overlay a row of pressed buttons on a short <select>; the select stays the value source. face() draws a button instead of its option text. */
+export function enhanceSegmented(select: HTMLSelectElement, face?: (option: HTMLOptionElement) => string): void {
+  select.dataset.themed = ""; // enhanceSelect skips it
+  select.classList.add("themed-select-native");
+  select.tabIndex = -1;
+  select.setAttribute("aria-hidden", "true");
+  const group = document.createElement("div");
+  group.className = "mode-toggle";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", select.getAttribute("aria-label") ?? "");
+  const buttons = Array.from(select.options, (option) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    if (face) { button.innerHTML = face(option); button.title = option.text; button.setAttribute("aria-label", option.text); }
+    else button.textContent = option.text;
+    button.addEventListener("click", () => {
+      if (select.value === option.value) return;
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return button;
+  });
+  group.append(...buttons);
+  select.after(group);
+  const sync = () => buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === select.selectedIndex)));
+  // Board.ts assigns select.value directly; mirror it like enhanceSelect does.
+  const base = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!;
+  Object.defineProperty(select, "value", { configurable: true, get() { return base.get!.call(this); }, set(v) { base.set!.call(this, v); sync(); } });
+  sync();
+}

@@ -194,8 +194,8 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .as-badge{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;margin-right:6px;color:#fff;font:700 12px/1 system-ui,sans-serif;box-shadow:0 1px 3px #0006}
 .as-square .as-badge{margin:0}
 .as-badge.tone-great,.as-dot.tone-great{background:#0e7490}.as-badge.tone-good{background:#2f7d32}.as-badge.tone-neutral{background:#8a5a00}.as-badge.tone-bad,.as-dot.tone-bad{background:#c0262d}.as-badge.tone-book{background:#8b5e3c;font-size:11px}
-.as-arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:.9}
-.as-arrow line{stroke:#2e9a3e;stroke-width:.2;stroke-linecap:round}.as-arrow polygon{fill:#2e9a3e}
+.as-arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:.85}
+.as-arrow polygon{fill:#3f8a3c;stroke:#17301a;stroke-width:.035;stroke-linejoin:round;paint-order:stroke}
 .as-side{display:flex;flex-direction:column;gap:10px;min-width:0;height:calc(100dvh - 40px);position:sticky;top:20px}
 .as-panel{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-color:var(--wood-edge) var(--panel);padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 16px 48px #0008}
 .as-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -260,7 +260,7 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .as-line-text{flex:1 1 100%}.as-line-move.current{font-weight:700;color:var(--accent)}
 .as-line .secondary-button{min-width:44px;min-height:36px}
 .as-line [aria-disabled="true"]{opacity:.45;cursor:default}
-.as-reason{font-weight:600}
+.as-reason{font-weight:600;word-break:keep-all}
 .as-eval.previewing{opacity:.45}
 .as-line-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .as-line-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

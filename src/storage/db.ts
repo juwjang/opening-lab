@@ -72,7 +72,7 @@ export async function getAllProgress(): Promise<LineProgress[]> {
 
 export interface SavedOpening extends Opening { updatedAt: string }
 export interface SettingRecord { key: string; value: unknown; updatedAt: string }
-export interface SavedGame { id: string; playedAt: string; openingId?: string; pgn: string; result: string; side?: "w" | "b"; startPly?: number; review?: GameReview }
+export interface SavedGame { id: string; playedAt: string; openingId?: string; pgn: string; result: string; side?: "w" | "b"; startPly?: number; difficulty?: string; review?: GameReview }
 export interface AppData { progress: LineProgress[]; openings: SavedOpening[]; settings: SettingRecord[]; games: SavedGame[] }
 interface Snapshot extends AppData { id: string; createdAt: string }
 
@@ -153,7 +153,8 @@ export async function mergeAppDataWithSnapshot(incoming: AppData): Promise<void>
         const existingGames = new Map(current.games.map((item) => [item.id, item]));
         for (const game of incoming.games) {
           const old = existingGames.get(game.id);
-          if (!old) tx.objectStore("games").put(game);
+          // An AI game is rewritten as it is played, so a later save of the same game replaces the older one.
+          if (!old || (old.pgn !== game.pgn && Date.parse(game.playedAt) > Date.parse(old.playedAt))) tx.objectStore("games").put(game);
           else if (old.pgn === game.pgn && !usableReview(old)) {
             const review = usableReview(game);
             if (review) tx.objectStore("games").put({ ...old, ...(old.side ? {} : game.side ? { side: game.side } : {}), ...(old.startPly !== undefined || game.startPly === undefined ? {} : { startPly: game.startPly }), review });

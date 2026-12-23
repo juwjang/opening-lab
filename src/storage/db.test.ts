@@ -94,4 +94,15 @@ describe("대국 리뷰 저장", () => {
     await mergeAppDataWithSnapshot({ ...emptyData, games: [{ id: "m-stale", playedAt: t, pgn: "1. e4 e5 *", result: "*", review: sampleReview(2) }] });
     expect((await byId("m-stale"))?.review).toEqual(sampleReview(2));
   });
+
+  it("병합: PGN이 다르면 나중에 저장된 쪽을 남긴다(이어 둔 AI 대국)", async () => {
+    await saveGame({ id: "m-behind", playedAt: "2026-06-01T00:00:00.000Z", pgn: "1. e4 *", result: "*" });
+    await saveGame({ id: "m-ahead", playedAt: "2026-06-03T00:00:00.000Z", pgn: "1. e4 e5 2. Nf3 *", result: "*" });
+    await mergeAppDataWithSnapshot({ ...emptyData, games: [
+      { id: "m-behind", playedAt: "2026-06-02T00:00:00.000Z", pgn: "1. e4 e5 0-1", result: "0-1" },
+      { id: "m-ahead", playedAt: "2026-06-02T00:00:00.000Z", pgn: "1. e4 *", result: "*" },
+    ] });
+    expect((await byId("m-behind"))?.result).toBe("0-1");
+    expect((await byId("m-ahead"))?.pgn).toBe("1. e4 e5 2. Nf3 *");
+  });
 });
