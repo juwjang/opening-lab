@@ -1,0 +1,891 @@
+{
+ "": {
+  "avoid": [
+   "b1a3",
+   "f2f3",
+   "g1h3",
+   "g2g4"
+  ],
+  "best": "e2e4"
+ },
+ "a2a3 a7a5": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "e2e4"
+ },
+ "a2a3 e7e5 b2b3 d7d5 c2c3 g8f6 d2d3 b8c6 e2e3 f8d6": {
+  "avoid": [
+   "f2f3"
+  ],
+  "best": "c3c4"
+ },
+ "a2a4 e7e5": {
+  "avoid": [
+   "a1a3"
+  ],
+  "best": "e2e4"
+ },
+ "b1a3 g7g6": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "e2e4"
+ },
+ "b1c3 c7c5": {
+  "avoid": [
+   "a1b1",
+   "b2b4"
+  ],
+  "best": "e2e4"
+ },
+ "b1c3 c7c5 d2d4 c5d4 d1d4 b8c6": {
+  "avoid": [
+   "d4h4"
+  ],
+  "best": "d4d3"
+ },
+ "b1c3 d7d5 e2e3 e7e5 d2d4": {
+  "avoid": [
+   "f8b4"
+  ],
+  "best": "e5e4"
+ },
+ "b1c3 d7d5 f2f4 d5d4 c3e4 e7e5": {
+  "avoid": [
+   "g1f3"
+  ],
+  "best": "f4e5"
+ },
+ "b1c3 d7d5 f2f4 d5d4 c3e4 f7f5 e4f2 g8f6 g1f3 c7c5": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "e2e3"
+ },
+ "b1c3 g8f6": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "e2e4"
+ },
+ "c2c4 e7e6 d2d4 b7b6 b1c3 c8b7 e2e4": {
+  "avoid": [
+   "f7f5"
+  ],
+  "best": "f8b4"
+ },
+ "c2c4 e7e6 d2d4 b7b6 b1c3 c8b7 e2e4 f7f5 e4f5": {
+  "avoid": [
+   "g8f6"
+  ],
+  "best": "e6f5"
+ },
+ "c2c4 f7f5 b1c3 g8f6": {
+  "avoid": [
+   "e2e4"
+  ],
+  "best": "d2d4"
+ },
+ "d2d3 g7g6": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "e2e4"
+ },
+ "d2d4": {
+  "avoid": [
+   "b7b5",
+   "b8a6",
+   "e7e5",
+   "g7g5"
+  ],
+  "best": "g8f6"
+ },
+ "d2d4 b8c6 c2c4 e7e5 d4d5": {
+  "avoid": [
+   "c6d4"
+  ],
+  "best": "f8b4"
+ },
+ "d2d4 b8c6 d4d5 c6b8 e2e4": {
+  "avoid": [
+   "g8f6"
+  ],
+  "best": "d7d6"
+ },
+ "d2d4 c7c5": {
+  "avoid": [
+   "c2c4"
+  ],
+  "best": "d4d5"
+ },
+ "d2d4 c7c5 c2c4 c5d4": {
+  "avoid": [
+   "e2e3"
+  ],
+  "best": "d1d4"
+ },
+ "d2d4 d7d5": {
+  "avoid": [
+   "e2e4"
+  ],
+  "best": "c2c4"
+ },
+ "d2d4 d7d5 c2c4 d5c4 e2e4 c7c5 d4d5": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "g8f6"
+ },
+ "d2d4 d7d5 c2c4 e7e6 b1c3 c7c5 c4d5 e6d5 g1f3 b8c6 d4c5 d5d4 c3a4": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "f8c5"
+ },
+ "d2d4 d7d5 e2e4 d5e4 b1c3 g8f6 f2f3": {
+  "avoid": [
+   "a7a6",
+   "e7e6"
+  ],
+  "best": "e4f3"
+ },
+ "d2d4 d7d5 e2e4 d5e4 b1c3 g8f6 f2f3 e4f3 g1f3 e7e6 c1g5 f8e7 f1d3 b8c6": {
+  "avoid": [
+   "e1g1"
+  ],
+  "best": "a2a3"
+ },
+ "d2d4 d7d5 g1f3 g8f6 c2c4": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "e7e6"
+ },
+ "d2d4 e7e5": {
+  "avoid": [
+   "g1f3"
+  ],
+  "best": "d4e5"
+ },
+ "d2d4 e7e5 d4e5 b8c6 g1f3 d8e7": {
+  "avoid": [
+   "d1d5"
+  ],
+  "best": "c1f4"
+ },
+ "d2d4 e7e6 c2c4": {
+  "avoid": [
+   "e6e5"
+  ],
+  "best": "g8f6"
+ },
+ "d2d4 f7f5 g1f3": {
+  "avoid": [
+   "e7e5"
+  ],
+  "best": "g8f6"
+ },
+ "d2d4 f7f5 g2g4": {
+  "avoid": [
+   "e7e5"
+  ],
+  "best": "f5g4"
+ },
+ "d2d4 g8f6": {
+  "avoid": [
+   "f2f3",
+   "f2f4"
+  ],
+  "best": "c2c4"
+ },
+ "d2d4 g8f6 b1c3 d7d5": {
+  "avoid": [
+   "d1d3"
+  ],
+  "best": "c1f4"
+ },
+ "d2d4 g8f6 b1c3 d7d5 c1g5 c7c5 g5f6 g7f6 e2e4 d5e4": {
+  "avoid": [
+   "d4d5"
+  ],
+  "best": "d4c5"
+ },
+ "d2d4 g8f6 c2c4 b8c6 d4d5 c6e5": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "e2e4"
+ },
+ "d2d4 g8f6 c2c4 c7c5 d4d5 e7e6 b1c3 e6d5 c4d5 d7d6 e2e4 g7g6 f2f4 f8g7": {
+  "avoid": [
+   "e4e5",
+   "g1f3"
+  ],
+  "best": "f1b5"
+ },
+ "d2d4 g8f6 c2c4 e7e6 g1f3 f8b4 b1c3 c7c5 d4d5": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "d7d6"
+ },
+ "d2d4 g8f6 g1f3 c7c5 d4d5": {
+  "avoid": [
+   "c5c4"
+  ],
+  "best": "b7b5"
+ },
+ "d2d4 g8f6 g1f3 e7e6 c1g5 c7c5 e2e3": {
+  "avoid": [
+   "b7b6"
+  ],
+  "best": "f8e7"
+ },
+ "e2e3 e7e5 b1c3 b8c6": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "d2d4"
+ },
+ "e2e3 e7e5 b1c3 d7d5": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "d1h5"
+ },
+ "e2e3 e7e5 b1c3 g8f6": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "d2d4"
+ },
+ "e2e3 e7e5 f1c4": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "d7d5"
+ },
+ "e2e4": {
+  "avoid": [
+   "b8a6",
+   "f7f5",
+   "f7f6",
+   "g7g5",
+   "g8h6",
+   "h7h5"
+  ],
+  "best": "c7c5"
+ },
+ "e2e4 b7b6 d2d4 c8b7": {
+  "avoid": [
+   "c1g5"
+  ],
+  "best": "f1d3"
+ },
+ "e2e4 b7b6 d2d4 c8b7 f1d3": {
+  "avoid": [
+   "f7f5"
+  ],
+  "best": "e7e6"
+ },
+ "e2e4 b8c6 g1f3": {
+  "avoid": [
+   "f7f5",
+   "g8f6"
+  ],
+  "best": "e7e5"
+ },
+ "e2e4 c7c5 d2d4 c5d4 c2c3 d4c3 b1c3 b8c6 f1c4 e7e6 g1f3 d7d6 e1g1 a7a6 d1e2 b7b5 c4b3": {
+  "avoid": [
+   "a8a7"
+  ],
+  "best": "g8e7"
+ },
+ "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 b8d7 f1c4 d8a5 d1d2 e7e6 e1c1 b7b5 c4b3 c8b7 h1e1 d7c5": {
+  "avoid": [
+   "e4e5"
+  ],
+  "best": "g5f6"
+ },
+ "e2e4 c7c5 g1f3 d7d6 g2g3": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 c7c5 g1f3 g7g6 d2d4 f8g7 b1c3 d8a5": {
+  "avoid": [
+   "c1d2"
+  ],
+  "best": "d4d5"
+ },
+ "e2e4 c7c6 d2d4 d7d5 f1d3": {
+  "avoid": [
+   "g8f6"
+  ],
+  "best": "d5e4"
+ },
+ "e2e4 c7c6 g2g4 d7d5 b1c3": {
+  "avoid": [
+   "d5e4"
+  ],
+  "best": "d5d4"
+ },
+ "e2e4 d7d5 e4d5 g8f6 d2d4 c8g4 f2f3 g4f5": {
+  "avoid": [
+   "c2c4",
+   "f1b5"
+  ],
+  "best": "g2g4"
+ },
+ "e2e4 d7d5 g1f3 d5e4 f3g5 g8f6 b1c3 c8f5 d1e2": {
+  "avoid": [
+   "d8d4"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 d7d6 d2d4 g8f6 b1c3 b8d7 f2f4 e7e5 g1f3 e5d4 d1d4 c7c6": {
+  "avoid": [
+   "f1c4"
+  ],
+  "best": "c1e3"
+ },
+ "e2e4 d7d6 d2d4 g8f6 b1c3 b8d7 g1f3 e7e5 f1c4 f8e7 d4e5 d6e5": {
+  "avoid": [
+   "c4f7"
+  ],
+  "best": "f3g5"
+ },
+ "e2e4 d7d6 d2d4 g8f6 b1c3 g7g6 c1e3 c7c6 d1d2": {
+  "avoid": [
+   "c8g4"
+  ],
+  "best": "b7b5"
+ },
+ "e2e4 e7e5": {
+  "avoid": [
+   "b2b3",
+   "e1e2",
+   "f2f4"
+  ],
+  "best": "g1f3"
+ },
+ "e2e4 e7e5 b1c3 b8c6 f1c4 g8f6": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "d2d3"
+ },
+ "e2e4 e7e5 b1c3 g8f6 f1c4 f6e4 d1h5 e4d6 c4b3": {
+  "avoid": [
+   "b8c6"
+  ],
+  "best": "f8e7"
+ },
+ "e2e4 e7e5 c2c4": {
+  "avoid": [
+   "d7d5"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 e7e5 d1e2 b8c6 c2c3 g8f6 g1f3 f8c5": {
+  "avoid": [
+   "d2d4"
+  ],
+  "best": "f3e5"
+ },
+ "e2e4 e7e5 d1h5 b8c6 f1c4 g8h6 d2d3 g7g6 h5f3": {
+  "avoid": [
+   "f7f6"
+  ],
+  "best": "c6d4"
+ },
+ "e2e4 e7e5 d1h5 b8c6 f1c4 g8h6 d2d3 g7g6 h5f3 f7f6 g1e2": {
+  "avoid": [
+   "d7d5"
+  ],
+  "best": "c6a5"
+ },
+ "e2e4 e7e5 d2d4": {
+  "avoid": [
+   "d7d5"
+  ],
+  "best": "e5d4"
+ },
+ "e2e4 e7e5 d2d4 d7d6 d4e5": {
+  "avoid": [
+   "c8d7"
+  ],
+  "best": "d6e5"
+ },
+ "e2e4 e7e5 f1b5 f8c5": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "g1f3"
+ },
+ "e2e4 e7e5 f1c4 b8c6 b1c3 g8f6 d2d3 f8c5 f2f4 d7d6 g1f3 c8g4 h2h3 g4f3 d1f3": {
+  "avoid": [
+   "e5f4"
+  ],
+  "best": "c6d4"
+ },
+ "e2e4 e7e5 f1c4 f8c5 b2b4 c5b4 f2f4 e5f4 g1f3": {
+  "avoid": [
+   "b4e7"
+  ],
+  "best": "g8f6"
+ },
+ "e2e4 e7e5 f1c4 f8c5 b2b4 c5b4 f2f4 e5f4 g1f3 b4e7 d2d4": {
+  "avoid": [
+   "e7h4"
+  ],
+  "best": "g8f6"
+ },
+ "e2e4 e7e5 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 e4e5 d7d5": {
+  "avoid": [
+   "e5f6"
+  ],
+  "best": "c4b5"
+ },
+ "e2e4 e7e5 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 e4e5 d7d5 e5f6 d5c4": {
+  "avoid": [
+   "d1h5"
+  ],
+  "best": "d1e2"
+ },
+ "e2e4 e7e5 f2f4 d7d5 e4d5 e5e4 d2d3 g8f6 d3e4 f6e4 g1f3 f8c5 d1e2 c8f5": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "b1c3"
+ },
+ "e2e4 e7e5 f2f4 e5f4 f1e2 f7f5 e4f5": {
+  "avoid": [
+   "d7d6"
+  ],
+  "best": "d8h4"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3": {
+  "avoid": [
+   "b8c6"
+  ],
+  "best": "g7g5"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 b8c6": {
+  "avoid": [
+   "f1c4"
+  ],
+  "best": "d2d4"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 d7d6": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "d2d4"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 d7d6": {
+  "avoid": [
+   "e1g1"
+  ],
+  "best": "h2h4"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 d7d6 e1g1 c8g4 h2h3 h7h5": {
+  "avoid": [
+   "h3g4"
+  ],
+  "best": "d2d4"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 f8g7 h2h4 h7h6 d2d4 d7d6 b1c3 c7c6 h4g5 h6g5 h1h8 g7h8": {
+  "avoid": [
+   "f3e5"
+  ],
+  "best": "d1d3"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 c4f7 e8f7 e1g1 g4f3 d1f3 d8f6 d2d4 f6d4 c1e3": {
+  "avoid": [
+   "d4f6"
+  ],
+  "best": "d4g7"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6": {
+  "avoid": [
+   "b1c3",
+   "c4f7",
+   "e4e5"
+  ],
+  "best": "d2d3"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6 c4f7": {
+  "avoid": [
+   "e8f7"
+  ],
+  "best": "f6f7"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6 c4f7 e8f7 d2d4": {
+  "avoid": [
+   "f6d4"
+  ],
+  "best": "f8h6"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6 c4f7 e8f7 d2d4 f6d4 c1e3": {
+  "avoid": [
+   "d4f6"
+  ],
+  "best": "d4g7"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 e1g1 g4f3 d1f3 d8f6 c4f7 e8f7 d2d4 f6d4 c1e3 d4f6 b1c3": {
+  "avoid": [
+   "f4e3"
+  ],
+  "best": "g8e7"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4 g5g4 f3e5 d8h4 e1f1": {
+  "avoid": [
+   "g8h6"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 e7e5 f2f4 e5f4 g1f3 g8f6 e4e5 f6h5": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "f1e2"
+ },
+ "e2e4 e7e5 f2f4 f7f5 e4f5 e5f4 d1h5 g7g6 f5g6 d8e7": {
+  "avoid": [
+   "e1d1"
+  ],
+  "best": "f1e2"
+ },
+ "e2e4 e7e5 f2f4 f7f6": {
+  "avoid": [
+   "f4e5"
+  ],
+  "best": "b1c3"
+ },
+ "e2e4 e7e5 g1f3": {
+  "avoid": [
+   "d7d5",
+   "d8e7",
+   "f7f5"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 e7e5 g1f3 b8c6": {
+  "avoid": [
+   "f3e5"
+  ],
+  "best": "f1b5"
+ },
+ "e2e4 e7e5 g1f3 b8c6 b1c3 g7g6 d2d4 e5d4": {
+  "avoid": [
+   "c3d5"
+  ],
+  "best": "f3d4"
+ },
+ "e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f3e5 c6e5 d2d4": {
+  "avoid": [
+   "e5c6"
+  ],
+  "best": "e5g6"
+ },
+ "e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 f3e5 c6e5 d2d4 e5c6 d4d5 c6e5 f2f4 e5g6 e4e5 f6g8 d5d6 c7d6 e5d6 d8f6 c3b5": {
+  "avoid": [
+   "a8b8"
+  ],
+  "best": "g6f4"
+ },
+ "e2e4 e7e5 g1f3 b8c6 c2c4 g8f6": {
+  "avoid": [
+   "f3e5"
+  ],
+  "best": "b1c3"
+ },
+ "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 c2c3 d4c3 b1c3 d7d6 f1c4": {
+  "avoid": [
+   "c8g4"
+  ],
+  "best": "g8f6"
+ },
+ "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 c2c3 d4c3 b1c3 d7d6 f1c4 c8g4 e1g1": {
+  "avoid": [
+   "c6e5"
+  ],
+  "best": "g4f3"
+ },
+ "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f1c4 g8f6 e1g1 f8c5 e4e5 d7d5 e5f6 d5c4 f1e1 c8e6 f3g5": {
+  "avoid": [
+   "d8d5"
+  ],
+  "best": "g7g6"
+ },
+ "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 c6d4 d1d4 d7d6": {
+  "avoid": [
+   "f1d3"
+  ],
+  "best": "b1c3"
+ },
+ "e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 f8c5 c1e3 d8f6 c2c3 g8e7 d1d2 d7d5 d4b5 c5e3 d2e3 e8g8 b5c7 a8b8": {
+  "avoid": [
+   "c7d5"
+  ],
+  "best": "b1d2"
+ },
+ "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 b7b5 a4b3 d7d6 d2d4 c6d4 f3d4 e5d4": {
+  "avoid": [
+   "d1d4"
+  ],
+  "best": "c2c3"
+ },
+ "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 f7f5": {
+  "avoid": [
+   "e4f5"
+  ],
+  "best": "d2d4"
+ },
+ "e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 a5c6": {
+  "avoid": [
+   "d4c5"
+  ],
+  "best": "d4d5"
+ },
+ "e2e4 e7e5 g1f3 b8c6 f1b5 d7d5 f3e5 d8g5": {
+  "avoid": [
+   "e1g1",
+   "e5c6"
+  ],
+  "best": "e5f3"
+ },
+ "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3": {
+  "avoid": [
+   "f7f5"
+  ],
+  "best": "g8f6"
+ },
+ "e2e4 e7e5 g1f3 d7d6 d2d4 f7f5 d4e5 f5e4 f3g5 d6d5 e5e6 f8c5": {
+  "avoid": [
+   "b1c3"
+  ],
+  "best": "g5e4"
+ },
+ "e2e4 e7e5 g1f3 f7f5": {
+  "avoid": [
+   "f1c4"
+  ],
+  "best": "f3e5"
+ },
+ "e2e4 e7e5 g1f3 f7f5 f3e5": {
+  "avoid": [
+   "b8c6"
+  ],
+  "best": "d8f6"
+ },
+ "e2e4 e7e5 g1f3 g8f6 f1c4 f6e4 b1c3": {
+  "avoid": [
+   "d7d5"
+  ],
+  "best": "e4c3"
+ },
+ "e2e4 e7e5 g1f3 g8f6 f3e5 d7d6 e5f3 f6e4 d2d4 d6d5 f1d3 f8d6 e1g1 e8g8 c2c4 c8g4 c4d5 f7f5": {
+  "avoid": [
+   "f1e1"
+  ],
+  "best": "b1c3"
+ },
+ "e2e4 e7e6 d2d4 d7d5 d1e2": {
+  "avoid": [
+   "e6e5"
+  ],
+  "best": "d5e4"
+ },
+ "e2e4 e7e6 d2d4 d7d5 d1e2 e6e5 f2f4": {
+  "avoid": [
+   "e5f4"
+  ],
+  "best": "e5d4"
+ },
+ "e2e4 f7f6 d2d4": {
+  "avoid": [
+   "e8f7"
+  ],
+  "best": "e7e6"
+ },
+ "e2e4 f7f6 d2d4 b7b6": {
+  "avoid": [
+   "c2c4"
+  ],
+  "best": "g1f3"
+ },
+ "e2e4 g7g6 b1c3 f8g7 f2f4 c7c5 g1f3": {
+  "avoid": [
+   "d8a5"
+  ],
+  "best": "b8c6"
+ },
+ "e2e4 g7g6 d2d4 f8g7 b1c3 c7c5 d4d5": {
+  "avoid": [
+   "g7c3"
+  ],
+  "best": "d7d6"
+ },
+ "e2e4 g7g6 d2d4 f8g7 b1c3 c7c5 g1f3": {
+  "avoid": [
+   "d8a5"
+  ],
+  "best": "c5d4"
+ },
+ "e2e4 g7g6 d2d4 f8g7 c2c4 c7c5 b1c3": {
+  "avoid": [
+   "d7d6"
+  ],
+  "best": "g7d4"
+ },
+ "e2e4 g7g6 d2d4 f8g7 c2c4 c7c5 b1c3 d7d6 d4c5": {
+  "avoid": [
+   "d8a5"
+  ],
+  "best": "g7c3"
+ },
+ "e2e4 g7g6 d2d4 f8g7 f1c4": {
+  "avoid": [
+   "b7b5"
+  ],
+  "best": "d7d6"
+ },
+ "e2e4 g7g6 d2d4 f8g7 f2f4 c7c5 g1f3": {
+  "avoid": [
+   "d8a5"
+  ],
+  "best": "c5d4"
+ },
+ "e2e4 g7g6 d2d4 f8g7 g1f3 c7c5 c1e3": {
+  "avoid": [
+   "d8a5"
+  ],
+  "best": "g8f6"
+ },
+ "e2e4 g8f6 e4e5 f6d5 d2d4 d7d6 c2c4 d5b6 f2f4 d6e5 f4e5 b8c6 c1e3 c8f5 b1c3 e7e6 g1f3 d8d7 f1e2 e8c8 e1g1": {
+  "avoid": [
+   "f8e7"
+  ],
+  "best": "f7f6"
+ },
+ "e2e4 h7h6 d2d4": {
+  "avoid": [
+   "e7e5"
+  ],
+  "best": "e7e6"
+ },
+ "f2f3 d7d5 e2e4 g7g6 d2d4 d5e4": {
+  "avoid": [
+   "c2c3"
+  ],
+  "best": "f3e4"
+ },
+ "f2f3 e7e5": {
+  "avoid": [
+   "e1f2"
+  ],
+  "best": "b1c3"
+ },
+ "f2f4": {
+  "avoid": [
+   "e7e5"
+  ],
+  "best": "d7d5"
+ },
+ "f2f4 d7d5": {
+  "avoid": [
+   "e2e4"
+  ],
+  "best": "g1f3"
+ },
+ "f2f4 e7e5 d2d4 e5d4 g1f3": {
+  "avoid": [
+   "c7c5"
+  ],
+  "best": "g8f6"
+ },
+ "g1f3": {
+  "avoid": [
+   "b8a6",
+   "g8h6"
+  ],
+  "best": "g8f6"
+ },
+ "g1f3 d7d5 b2b3 c7c5 c2c4": {
+  "avoid": [
+   "d5c4"
+  ],
+  "best": "d5d4"
+ },
+ "g2g3 d7d5 f1g2 e7e5": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "d2d3"
+ },
+ "g2g3 d7d5 f1g2 e7e5 c2c4 d5c4": {
+  "avoid": [
+   "b2b3"
+  ],
+  "best": "d1a4"
+ },
+ "g2g3 d7d5 g1f3": {
+  "avoid": [
+   "g7g5"
+  ],
+  "best": "g8f6"
+ },
+ "g2g3 e7e5 g1f3 e5e4 f3g1 g8f6": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "d2d3"
+ },
+ "g2g3 f7f5": {
+  "avoid": [
+   "e2e4"
+  ],
+  "best": "f1g2"
+ },
+ "g2g3 f7f5 e2e4 f5e4": {
+  "avoid": [
+   "d1h5"
+  ],
+  "best": "b1c3"
+ },
+ "g2g4 d7d5 f1g2 e7e5 d2d4 e5d4": {
+  "avoid": [
+   "c2c3"
+  ],
+  "best": "d1d4"
+ },
+ "g2g4 e7e5 f1g2 d7d5": {
+  "avoid": [
+   "c2c4"
+  ],
+  "best": "d2d4"
+ },
+ "g2g4 g7g5": {
+  "avoid": [
+   "f2f4"
+  ],
+  "best": "d2d4"
+ },
+ "h2h3 h7h5": {
+  "avoid": [
+   "g2g4"
+  ],
+  "best": "e2e4"
+ },
+ "h2h4 c7c5": {
+  "avoid": [
+   "b2b4"
+  ],
+  "best": "e2e4"
+ }
+}

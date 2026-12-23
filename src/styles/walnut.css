@@ -43,7 +43,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* the track's bottom padding is replaced by the button's edge margin, so the toggle keeps its height */
 .mode-toggle{padding-bottom:0}
 /* stacked buttons: where a container has a gap, the edge fills 3px of it instead of adding margin, so pitch and card bottoms stay as before */
-:is(.training-actions,.drill-actions,.puzzle-actions,.completion-actions,.move-actions,.backup-actions,.opening-practice-actions,.puzzle-list,.puzzle-pack)>button,.feedback-card .hint-button{margin-bottom:0}
+:is(.training-actions,.drill-actions,.puzzle-actions,.completion-actions,.move-actions,.backup-actions,.opening-practice-actions,.puzzle-list,.puzzle-pack)>button{margin-bottom:0}
 /* Panels, dialogs, fields and leftover colours */
 .brand-mark{background:var(--accent);color:var(--accent-ink)}
 .coach-icon{background:var(--accent);color:var(--accent-ink)}
@@ -63,7 +63,7 @@ html{scrollbar-gutter:stable}
 .text-button{color:var(--muted)}
 .opening-lesson-panel{background:color-mix(in srgb,var(--panel) 80%,var(--bg));border-color:var(--line)}
 .opening-lesson,.training-message,.coach-copy,.completion-status{color:color-mix(in srgb,var(--text) 85%,var(--panel))}
-.feedback-card .move-evaluation{color:var(--text)!important}
+
 .coach-feedback{background:var(--panel);border-color:var(--line)}
 .completion-actions{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 45%,var(--panel))}
 .turn-dot{background:var(--accent)}
@@ -114,12 +114,12 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .practice-field label{font-size:12px}
 @media (max-width:760px){.themed-select-button,.themed-option,input[type="search"],input[type="text"],.practice-field input{min-height:44px}}
 /* Move-review text: opaque --text, 14px body / 15-16px titles, roomy lines. All state cards keep their tinted backgrounds; --text stays >= 7.6:1 on each (see walnut.test.ts). */
-.feedback-card p.coach-copy,.feedback-card p.evaluation-detail,.feedback-card p.move-evaluation,.coach-copy,.coach-title,.opening-lesson,.training-message,.completion-status{color:var(--text);opacity:1}
+.feedback-card p.coach-copy,.coach-copy,.coach-title,.opening-lesson,.training-message,.completion-status{color:var(--text);opacity:1}
 .coach-title,.review-coach .coach-title{font-size:15px;font-weight:700;line-height:1.4}
 .feedback-card p.coach-copy,.coach-copy,.review-coach .coach-copy,.opening-lesson,.training-message,.completion-status{font-size:14px;line-height:1.6}
-.feedback-card .move-evaluation{font-size:16px!important;line-height:1.5;font-weight:700;color:var(--text)!important}
-.feedback-card p.evaluation-detail,.feedback-card .evaluation-detail{font-size:14px!important;line-height:1.6}
-.evaluation-detail:empty{display:none}
+
+
+
 /* Reasons for every move of the running step: mine and the opponent's, newest at the bottom. */
 .move-reasons{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px;max-height:280px;overflow-y:auto}
 .move-reasons[hidden]{display:none}
@@ -195,9 +195,9 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .as-square.mate-winner.mate-winner{box-shadow:inset 0 0 0 100px #57963ed9}
 .as-square>.as-badge{position:absolute;top:2%;right:2%;z-index:2}
 .as-square.mate-winner>.as-badge:not(.mate-badge){display:none}
-.as-badge{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;margin-right:6px;color:#fff;font:700 12px/1 system-ui,sans-serif;box-shadow:0 1px 3px #0006}
+.as-badge{--b:22px;display:inline-grid;place-items:center;flex:none;width:var(--b);height:var(--b);border-radius:50%;margin-right:6px;color:#fff;font:700 calc(var(--b)*.78)/1 system-ui,sans-serif;letter-spacing:-.06em;box-shadow:0 1px 3px #0006}
 .as-square .as-badge{margin:0}
-.as-badge.tone-great,.as-dot.tone-great{background:#0e7490}.as-badge.tone-good{background:#2f7d32}.as-badge.tone-neutral{background:#8a5a00}.as-badge.tone-bad,.as-dot.tone-bad{background:#c0262d}.as-badge.tone-book{background:#8b5e3c;font-size:11px}
+.as-badge.tone-great,.as-dot.tone-great{background:#0e7490}.as-badge.tone-good{background:#4caf50}.as-badge.tone-neutral{background:#8a5a00}.as-badge.tone-bad,.as-dot.tone-bad{background:#c0262d}.as-badge.tone-book{background:#8b5e3c;font-size:11px}
 .as-arrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:.85}
 .as-arrow polygon{fill:#3f8a3c;stroke:#17301a;stroke-width:.035;stroke-linejoin:round;paint-order:stroke}
 .as-side{display:flex;flex-direction:column;gap:10px;min-width:0;height:calc(100dvh - 40px);position:sticky;top:20px}

@@ -113,7 +113,7 @@ describe("수 설명은 지금 하는 일과 다음에 둘 수를 실제 칸으�
 
   it("Ra7은 다음에 Rd7로 d6 폰을 받친다고 말하고 a7→d7 화살표를 준다", () => {
     const { reason, plan } = explain(chicago, 17);
-    expect(reason).toBeNull();
+    expect(reason).toBe("룩을 7번째 줄로 옮겨 가로로 움직일 수 있게 해요.");
     expect(plan).toEqual({ label: "다음에 Rd7", purpose: "d6 폰을 받쳐요.", from: "a7", to: "d7" });
     expect(planText(plan!)).toBe("다음에 Rd7: d6 폰을 받쳐요.");
   });
@@ -135,8 +135,19 @@ describe("수 설명은 지금 하는 일과 다음에 둘 수를 실제 칸으�
     expect(explain(chicago, 15).plan).toMatchObject({ label: "나중에 Rd7", from: "a7", to: "d7" });
   });
 
-  it("뒤따르는 수가 없으면 지어내지 않는다", () => {
-    expect(explain(chicago.slice(0, 18), 17)).toEqual({ reason: null, plan: null });
+  it("뒤따르는 수가 없으면 계획은 지어내지 않는다", () => {
+    expect(explain(chicago.slice(0, 18), 17).plan).toBeNull();
+  });
+
+  it("조용한 수도 보드에서 읽히는 이유를 말한다", () => {
+    const last = (sans: string[]) => explain(sans, sans.length - 1).reason;
+    // Italian, the lesson move that showed no reason: b4 and d4 would both hit the c5 bishop.
+    expect(last(["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "O-O", "Nf6", "d3", "d6", "c3", "a6", "a4", "Ba7"])).toBe("상대가 d4·b4로 비숍을 공격하기 전에 미리 a7로 옮겨요.");
+    expect(last(["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Bg5", "Be7", "e3", "O-O", "Rc1"])).toBe("폰 교환으로 열릴 수 있는 c열에 룩을 미리 둬요.");
+    expect(last(["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "d6", "Nf3", "O-O", "Be2", "e5", "O-O", "Nc6", "d5", "Ne7", "Ne1"])).toBe("f폰이 전진할 길을 열어요.");
+    expect(last(["e4", "e6", "d4", "d5", "e5", "c5", "Qg4"])).toBe("g7 폰을 겨냥해 지키는 f8 비숍을 묶어 둬요.");
+    expect(last(["e4", "e5", "Ke2"])).toBe("킹을 직접 움직여서 캐슬링은 못 하게 돼요.");
+    expect(last(["e4", "e5", "f4", "exf4", "Nf3", "Be7", "Bc4", "Bh4+"])).toBe("체크를 걸어요.");
   });
 
   it("이어지는 수가 국면과 맞지 않아도 지금 하는 일은 말한다", () => {

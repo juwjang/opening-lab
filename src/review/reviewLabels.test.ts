@@ -12,12 +12,12 @@ describe("CLASS_INFO", () => {
     expect(CLASS_INFO).toEqual({
       Brilliant: { label: "최고의 수", glyph: "!!", tone: "great" },
       Great: { label: "매우 좋은 수", glyph: "!", tone: "great" },
-      Best: { label: "최선 수", glyph: "★", tone: "good" },
+      Best: { label: "최선 수", glyph: "★", tone: "good", icon: "bestStar" },
       Excellent: { label: "훌륭함", glyph: "👍", tone: "good", icon: "thumb" },
-      Good: { label: "좋은 수", glyph: "✓", tone: "good" },
+      Good: { label: "좋은 수", glyph: "✓", tone: "good", icon: "check" },
       Inaccuracy: { label: "부정확한 수", glyph: "?!", tone: "neutral" },
       Mistake: { label: "실수", glyph: "?", tone: "bad" },
-      Miss: { label: "놓친 수", glyph: "✗", tone: "bad" },
+      Miss: { label: "놓친 수", glyph: "✗", tone: "bad", icon: "cross" },
       Blunder: { label: "블런더", glyph: "??", tone: "bad" },
     });
   });

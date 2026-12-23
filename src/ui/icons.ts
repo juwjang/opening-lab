@@ -23,7 +23,13 @@ export const ICONS = {
   forward: svg('<path d="M9 5l7 7-7 7"/>'),
   book: svg('<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/>'),
   thumb: svg('<g fill="currentColor" stroke="none"><rect x="2.5" y="10" width="4.5" height="10.5" rx="1"/><path d="M8.8 10.2l3.4-7.2c1.9 0 3.3 1.4 3.3 3.2v3h3.9a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.9a2.2 2.2 0 0 1-2.2 1.8H8.8z"/></g>'),
+  // Move-class badge marks: solid or heavy so they read inside a 13px circle, and drawn on the grid's centre so they sit mid-circle.
+  bestStar: svg('<path fill="currentColor" stroke="none" d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z"/>'),
+  check: svg('<path stroke-width="3.2" d="M5 12.6l4.6 4.6L19 7.4"/>'),
+  cross: svg('<path stroke-width="3.2" d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
   last: svg('<path d="M18 5v14M6 5l7 7-7 7"/>'),
+  question: svg('<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.8 2.1c-.9.6-1.4 1.2-1.4 2.3M12 17v.01"/>'),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z"/>'),
 } as const;
 export type IconName = keyof typeof ICONS;
 

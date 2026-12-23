@@ -95,3 +95,27 @@ test("말을 끌면 말 그림이 따라오고 놓은 칸에 수가 두어져요
   await expect(page.locator(".is-drag-source, .is-selected")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("수 평가 아이콘은 둔 말의 칸에, 평가 손실은 보드 아래에, 힌트는 무르기 옆에 나와요", async ({ page }) => {
+  await open(page);
+  await page.locator('.mode-toggle button[data-mode="lesson"]').click();
+  await page.locator(".lesson-picker").click();
+  await page.getByRole("option", { name: /^레슨 1 · / }).click();
+  // 힌트를 두 번 눌러 레슨의 수를 알아내 그대로 둬요.
+  const hint = page.locator(".move-actions").getByRole("button", { name: "보드 힌트 보기" });
+  await hint.click();
+  await hint.click();
+  const from = await page.locator(".is-cue-hint.is-cue-source").getAttribute("data-square");
+  const to = await page.locator(".is-cue-hint.is-cue-target").getAttribute("data-square");
+  await page.locator(`[data-square="${from}"]`).click();
+  await page.locator(`[data-square="${to}"]`).click();
+  // 엔진 평가가 오면 체크 표시 자리를 평가 아이콘이 차지해요. 한 칸에 아이콘은 하나예요.
+  const square = page.locator(`[data-square="${to}"]`);
+  await expect(square.locator(".as-badge")).toBeVisible({ timeout: 30_000 });
+  await expect(square.locator(".square-feedback-marker")).toHaveCount(0);
+  await expect(square).toHaveAttribute("aria-label", /, .+, .+/); // 칸, 말, 평가 이름
+  await expect(page.locator(".eval-loss")).toHaveText(""); // 책 수라 손실이 없어요
+  // 무르면 평가도 같이 사라져요.
+  await page.getByRole("button", { name: "한 수 무르기" }).click();
+  await expect(page.locator(".board-square .as-badge")).toHaveCount(0);
+});

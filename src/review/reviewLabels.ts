@@ -5,12 +5,12 @@ import { PRIMARY_CLASSES, type GameReview, type ReviewedMove } from "./types";
 export const CLASS_INFO: Record<PrimaryClass, { label: string; glyph: string; tone: "great" | "good" | "neutral" | "bad"; icon?: IconName }> = {
   Brilliant: { label: "최고의 수", glyph: "!!", tone: "great" },
   Great: { label: "매우 좋은 수", glyph: "!", tone: "great" },
-  Best: { label: "최선 수", glyph: "★", tone: "good" },
+  Best: { label: "최선 수", glyph: "★", tone: "good", icon: "bestStar" },
   Excellent: { label: "훌륭함", glyph: "👍", tone: "good", icon: "thumb" },
-  Good: { label: "좋은 수", glyph: "✓", tone: "good" },
+  Good: { label: "좋은 수", glyph: "✓", tone: "good", icon: "check" },
   Inaccuracy: { label: "부정확한 수", glyph: "?!", tone: "neutral" },
   Mistake: { label: "실수", glyph: "?", tone: "bad" },
-  Miss: { label: "놓친 수", glyph: "✗", tone: "bad" },
+  Miss: { label: "놓친 수", glyph: "✗", tone: "bad", icon: "cross" },
   Blunder: { label: "블런더", glyph: "??", tone: "bad" },
 };
 
@@ -19,7 +19,7 @@ export const BOOK_INFO = { label: "책 수", glyph: "B", tone: "book", icon: "bo
 export type MoveInfo = { label: string; glyph: string; tone: string; icon?: IconName };
 export const FORCED_INFO = { label: "유일한 수", glyph: "□", tone: "forced" } as const;
 
-/** Everything the move-evaluation panel shows for one move, in display order. Unlike moveInfo, book sits beside the engine class. */
+/** Every label of one practice-board move, in reading order. Unlike moveInfo, book sits beside the engine class. */
 export function evaluationInfos(c: Classification): MoveInfo[] {
   return [CLASS_INFO[c.primary], ...(c.forced ? [FORCED_INFO] : []), ...(c.book ? [BOOK_INFO] : []), ...(c.secondary ? [CLASS_INFO[c.secondary]] : [])];
 }

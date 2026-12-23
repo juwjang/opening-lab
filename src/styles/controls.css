@@ -11,13 +11,24 @@
 .feedback-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 12px}
 .feedback-card .feedback-head h2{margin:0}
 .feedback-actions{display:flex;flex-wrap:wrap;gap:6px}
-/* the verdict is icon badges (same ones as the game review); the name shows on hover */
-.feedback-card .move-evaluation{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.move-evaluation .as-badge{width:30px;height:30px;margin:0;font-size:15px}
-.as-badge .icon{width:60%;height:60%}
+/* the engine's verdict on my move: the game review's badge in the square's corner, the size and place of the lesson's check; the name shows on hover */
+.board-square>.as-badge{--b:clamp(13px,1.8vw,20px);position:absolute;z-index:4;top:3%;right:3%;margin:0;border:1px solid #fff;box-shadow:0 2px 8px #0005}
+/* letters sit mid-circle: without the trim the line box centres, not the glyph */
+.as-badge>span{text-box:trim-both cap alphabetic}
+/* two-character marks (??, !!, ?!) are a step smaller so they stay inside the circle */
+.as-badge>.two{font-size:.9em}
+/* its evaluation loss: centred under the board between my captures and the turn dot, whatever their widths */
+.board-footer>:is(.captured,.turn-indicator){flex:1 1 0}
+.board-footer .turn-indicator{justify-content:flex-end}
+.eval-loss{color:var(--muted);font-size:12px;font-weight:700;line-height:24px;white-space:nowrap}
+/* marks nearly fill the circle; the board badge's white rim takes 2px of its box, so both come to about four fifths of the circle */
+.as-badge .icon{width:82%;height:82%}
+.board-square>.as-badge .icon{width:90%;height:90%}
 .as-badge.tone-forced{background:#5b6470}
 .feedback-actions>:is(.drill-actions,.puzzle-actions):not([hidden]){display:contents}
-.feedback-actions button,.feedback-actions .hint-button{width:auto;margin-top:0}
+.feedback-actions button{width:auto;margin-top:0}
+/* the verdict moved onto the board, so an AI game leaves this card with nothing but its title: hide it until it has something to say */
+.feedback-card:not(:has(.coach-feedback:not([hidden]),.move-reasons:not([hidden]),.feedback-actions>:not([hidden]))){display:none}
 
 /* opening card: mode and colour on one row, one button that opens the opening picker */
 .practice-toggles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
@@ -78,3 +89,8 @@
 .as-summary-more>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .as-actions .primary-button{margin-top:0}
 .puzzle-theme{word-break:keep-all}
+
+/* what-if: the pressed button and a mint dashed frame say the board is off the lesson */
+.whatif-button[aria-pressed="true"]{--face:var(--accent);--wood-hover:var(--accent);--edge:var(--brass-edge);--hi:var(--brass-hi);--ink:var(--accent-ink)}
+.whatif-button .icon{width:23px;height:23px}
+.board-frame.is-what-if .chess-board{outline:3px dashed #25cbb2;outline-offset:3px}

@@ -12,7 +12,8 @@ import { EngineClient } from "../engine/EngineClient";
 import { chooseCandidate, difficulties } from "../engine/difficulty";
 import { exportBackup, importBackup, isUserOpening, restoreLatestSnapshot } from "../backup/backup";
 import { classifyMove, terminalScore, type Score } from "../analysis/classifyMove";
-import { evaluationBadges } from "../review/evaluationBadges";
+import { moveBadge } from "../review/evaluationBadges";
+import { BOOK_INFO, CLASS_INFO, evaluationInfos } from "../review/reviewLabels";
 import { cacheEvaluation, getCachedEvaluation } from "../analysis/evaluationCache";
 import type { EngineLine, SearchOptions, SearchResult } from "../engine/EngineClient";
 import { openingFromPgn } from "../pgn/openingFromPgn";
@@ -44,6 +45,7 @@ import { PACK_THEMES, type PackBand, type PackTheme } from "../puzzles/packBuild
 import { expectedAt, isLastStep, judgePackMove, opponentReplyAfter } from "../puzzles/packSolve";
 import { capturedPieces } from "./captured";
 import { checkmateInfo } from "./checkmate";
+import { illegalReason } from "./illegalReason";
 import { markCheckmate } from "./mateMarks";
 import "./board.css";
 
@@ -63,7 +65,7 @@ interface OpponentPlayback {
   motions: PieceMotion[];
 }
 
-type BoardCue = { kind: "wrong" | "correct" | "hint" | "refutation" | "alternative" | "good" | "plan"; from: Square; to: Square };
+type BoardCue = { kind: "wrong" | "correct" | "hint" | "refutation" | "alternative" | "good" | "plan" | "pin"; from: Square; to: Square };
 type CoachState = "info" | "wrong" | "correct" | "hint" | "alternative" | "good";
 interface LessonState { familyKey: string; course: Course; root: TreeNode; lessonIndex: number; stepIndex: number; mistake: boolean; review: boolean }
 
@@ -72,6 +74,8 @@ const RETRY_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M6.5 12a
 const BOOK_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 6.5c2.7-1.2 5.3-1.2 8 .8 2.7-2 5.3-2 8-.8v11c-2.7-1.2-5.3-1.2-8 .8-2.7-2-5.3-2-8-.8Z" /><path d="M12 7.3v11" /></svg>';
 const CHECKING_TITLE = "수를 확인하고 있어요…";
 const LESSON_BOOKMARK = "opening-lab:lesson";
+const WHAT_IF_COPY = "양쪽 말을 마음대로 둬 보세요.\n버튼을 다시 누르면 돌아가요.";
+type CoachSnapshot = { hidden: boolean; state: string; html: string };
 const MARKER_ICONS: Partial<Record<BoardCue["kind"], string>> = {
   wrong: '<svg viewBox="0 0 24 24" focusable="false"><path d="M7 7 17 17M17 7 7 17" /></svg>',
   correct: '<svg viewBox="0 0 24 24" focusable="false"><path d="m5.5 12.5 4.2 4.2L18.5 7.8" /></svg>',
@@ -185,6 +189,9 @@ export class Board {
   private reviewRun = 0;
   private gameGeneration = 0;
   private analysisGeneration = 0;
+  private warmedFen = "";
+  /** The engine's verdict on my last move, drawn in the corner of the square it landed on. */
+  private moveVerdict: { square: Square; color: "w" | "b"; html: string; label: string; bad: boolean; generation: number } | null = null;
   private pendingAnalysis: { beforeFen: string; move: string; previousFen?: string; book: boolean } | null = null;
   private completedTraining: NonNullable<Board["training"]> | null = null;
   private nextOpeningLine: OpeningContinuation | null = null;
@@ -199,6 +206,10 @@ export class Board {
   private lessonEntries: { familyKey: string; index: number; item: PanelItem }[] = [];
   /** The training whose move is being judged; input is locked only while it is still the current training. */
   private judging: NonNullable<Board["training"]> | null = null;
+  /** "만약에": free play for both sides from the current position. Leaving undoes back to `ply` and hands the board back to `training`. */
+  private whatIf: { ply: number; training: Board["training"]; cue: BoardCue[]; coach: CoachSnapshot; verdict: Board["moveVerdict"]; loss: string; line: string[]; timer: number | null } | null = null;
+  /** The coach message an illegal-move explanation covered; it comes back with the next board click. */
+  private coachBeforeIllegal: CoachSnapshot | null = null;
 
   constructor(private readonly root: HTMLElement) {
     this.renderFrame();
@@ -237,11 +248,11 @@ export class Board {
           </div>
           <div class="board-column">
             <div class="board-frame"><div class="captured captured-top" role="img"></div><div class="rank-labels" aria-hidden="true"></div><div class="chess-board" role="grid" aria-label="체스판"></div><div class="file-labels" aria-hidden="true"></div>
-              <div class="board-footer"><div class="captured captured-bottom" role="img"></div><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div></div>
+              <div class="board-footer"><div class="captured captured-bottom" role="img"></div><span class="eval-loss"></span><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div></div>
           </div>
           <aside class="side-panel">
-            <section class="panel-card moves-card"><div class="panel-title"><h2>수순</h2><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions">${iconButton("secondary-button undo-button", "undo", "한 수 무르기")}${iconButton("secondary-button reset-button", "restart", "처음부터")}${iconButton("secondary-button resign-button", "flag", "기권", "hidden")}</div></section>
-            <section class="panel-card feedback-card"><div class="feedback-head"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><ol class="move-reasons" aria-label="수의 이유" hidden></ol><p class="evaluation-detail"></p></section>
+            <section class="panel-card moves-card"><div class="panel-title"><h2>수순</h2><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions">${iconButton("secondary-button undo-button", "undo", "한 수 무르기")}${iconButton("secondary-button reset-button", "restart", "처음부터")}${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}${iconButton("secondary-button whatif-button", "question", "만약에: 다른 수 둬 보기", 'aria-pressed="false"')}${iconButton("secondary-button whatif-play", "play", "이어지는 수 보기", "hidden")}${iconButton("secondary-button resign-button", "flag", "기권", "hidden")}</div></section>
+            <section class="panel-card feedback-card"><div class="feedback-head"><h2>수 평가</h2><div class="feedback-actions"><div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div></div><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><ol class="move-reasons" aria-label="수의 이유" hidden></ol></section>
           </aside>
           <dialog class="feature-dialog review-dialog" aria-label="오늘 복습"><button type="button" class="dialog-close" aria-label="창 닫기">×</button></dialog>
           <dialog class="feature-dialog analysis-dialog" aria-label="분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>분석</h2><div class="analysis-hub">
@@ -382,7 +393,7 @@ export class Board {
     this.root.querySelector<HTMLButtonElement>(".hint-button")!.addEventListener("click", () => {
       if (this.puzzle) { this.showPuzzleHint(); return; }
       if (this.ai) { void this.showAIHint(); return; }
-      if (!this.training || this.inputLocked) return;
+      if (!this.training || this.inputLocked || this.whatIf) return;
       this.training.usedHint = true;
       if (this.training.offLine) this.rollbackTrainingMistake();
       const training = this.training;
@@ -397,11 +408,13 @@ export class Board {
       if (this.puzzle) { this.rollbackPuzzleMove(); return; }
       if (this.inputLocked) return;
       if (this.ai) { this.undoAI(); return; }
+      this.stopWhatIfLine();
       this.cancelScheduledOpponentMove(true);
       this.analysisGeneration += 1;
       this.pendingAnalysis = null;
       this.analysisEngine?.stop();
-      if (!this.training) this.game.undo();
+      if (this.whatIf) { this.whatIf.line = []; this.boardCue = []; this.game.undo(); this.showCoachFeedback("info", "만약에", WHAT_IF_COPY); }
+      else if (!this.training) this.game.undo();
       else {
         rewindTraining(this.game, this.training);
         if (this.game.turn !== this.training.side) this.scheduleOpeningOpponentResponse();
@@ -413,6 +426,8 @@ export class Board {
       this.renderPosition();
       this.announce("한 수를 무르고 보드를 되돌렸어요.");
     });
+    this.root.querySelector<HTMLButtonElement>(".whatif-button")!.addEventListener("click", () => { if (this.whatIf) this.leaveWhatIf(); else this.enterWhatIf(); });
+    this.root.querySelector<HTMLButtonElement>(".whatif-play")!.addEventListener("click", () => this.playWhatIfLine(3));
     this.root.querySelector<HTMLButtonElement>(".reset-button")!.addEventListener("click", () => {
       this.endReviewSession();
       this.analysisGeneration += 1;
@@ -596,8 +611,7 @@ export class Board {
     this.boardOrientation = pack.side;
     const state = { puzzle: this.packView(pack, 1, pack.fen), attempts: 0, usedHelp: false, finished: false, pendingWrong: false, evaluating: true, pack: { puzzle: pack, step: 1, wrong: 0 } };
     this.puzzle = state;
-    this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "정답 수순이나 체크메이트를 두세요.";
-    this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
+    this.clearEvaluation();
     this.root.querySelector<HTMLElement>(".opening-lesson")!.textContent = "정답 수순을 찾아보세요.";
     this.renderPosition();
     this.showCoachFeedback("info", "퍼즐", `${THEME_LABELS[pack.theme]} · 레이팅 ${pack.rating}\n상대가 먼저 둬요. 정답 수순을 찾아보세요.`);
@@ -725,8 +739,7 @@ export class Board {
     this.clearSelection();
     this.boardOrientation = puzzle.side;
     this.puzzle = { puzzle, attempts: 0, usedHelp: false, finished: false, pendingWrong: false, evaluating: false };
-    this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
-    this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
+    this.clearEvaluation();
     this.root.querySelector<HTMLElement>(".opening-lesson")!.textContent = "더 나은 수를 찾아보세요.";
     this.renderPosition();
     this.showCoachFeedback("info", "퍼즐", `더 나은 수를 찾아보세요.\n실제 대국에서는 ${puzzle.playedSan}(${puzzle.primary})를 뒀어요.`);
@@ -761,8 +774,7 @@ export class Board {
     this.ai = { side: drill.side, difficulty: "3190", thinking: false, openingId: endgameOpeningId(drill.id), lineId: "drill", startPly: 0, gameId: "", drill: { id: drill.id, usedHelp: false, finished: false } };
     this.botEngine ??= new EngineClient();
     this.analysisEngine ??= new EngineClient();
-    this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
-    this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
+    this.clearEvaluation();
     this.root.querySelector<HTMLElement>(".opening-lesson")!.textContent = drill.idea;
     this.renderPosition();
     const max = effectiveMaxMoves(drill);
@@ -947,6 +959,10 @@ export class Board {
     fileLabels.innerHTML = shownFiles.map((file) => `<span>${file}</span>`).join("");
     // chess.js recomputes board()/history() on every call: read them once per render, not once per square.
     const board = this.game.board, last = this.game.lastMove, turn = this.game.turn;
+    // Every new mode replaces the training or resets the board: the what-if it interrupted ends with it, nothing to restore.
+    if (this.whatIf && (this.whatIf.training !== this.training || this.ai || this.puzzle || this.game.history.length < this.whatIf.ply)) { this.stopWhatIfLine(); this.whatIf = null; }
+    // An evaluation belongs to one move: undo, reset and every new mode bump analysisGeneration, which retires it.
+    if (this.moveVerdict && this.moveVerdict.generation !== this.analysisGeneration) this.clearEvaluation();
     const cells: string[] = [];
     for (let row = 0; row < 8; row += 1) {
       for (let col = 0; col < 8; col += 1) {
@@ -961,9 +977,8 @@ export class Board {
         const cuesHere = this.boardCue.filter((cue) => cue.from === square || cue.to === square);
         // A first-press hint has to === from: it marks the source square only, never a target.
         const cueClasses = cuesHere.map((cue) => ` is-cue-${cue.kind}${cue.from === square ? " is-cue-source" : ""}${cue.to === square && cue.to !== cue.from ? " is-cue-target" : ""}`).join("");
-        const markerCue = this.boardCue.find((cue) => cue.to === square && MARKER_ICONS[cue.kind]);
-        const badge = markerCue ? `<span class="square-feedback-marker" aria-hidden="true">${MARKER_ICONS[markerCue.kind]}</span>` : "";
-        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}" data-grab="${Boolean(piece && piece.color === turn)}">${occupied}${badge}</button>`);
+        const corner = this.cornerIcon(square, piece);
+        cells.push(`<button type="button" class="board-square ${(row + col) % 2 ? "dark-square" : "light-square"}${selected}${target}${lastMove}${cueClasses}" role="gridcell" data-square="${square}" aria-label="${square}, ${pieceName(piece)}${corner.label}" data-grab="${Boolean(piece && piece.color === turn)}">${occupied}${corner.html}</button>`);
       }
     }
     // Any position change (move, undo, reset, lesson/training start) drops the user's marks.
@@ -987,6 +1002,7 @@ export class Board {
     this.renderMoves();
     this.renderCaptured(board, flipped ? "b" : "w");
     this.renderReasons();
+    this.warmVerdict();
     if (focusedSquare) {
       this.boardElement.querySelector<HTMLButtonElement>(`[data-square="${focusedSquare}"]`)?.focus({ preventScroll: true });
     }
@@ -998,7 +1014,7 @@ export class Board {
     if (!this.game.isGameOver) indicator.dataset.turn = this.game.turn;
     indicator.title = this.game.isGameOver ? "" : turnText;
     this.root.querySelector<HTMLElement>(".move-count")!.textContent = `${this.game.history.length}수`;
-    this.root.querySelector<HTMLButtonElement>(".undo-button")!.disabled = this.inputLocked || this.game.history.length <= (this.training?.floor ?? 0) || Boolean(this.ai?.drill?.finished) || Boolean(this.puzzle && !this.puzzle.pendingWrong);
+    this.root.querySelector<HTMLButtonElement>(".undo-button")!.disabled = this.inputLocked || this.game.history.length <= (this.whatIf?.ply ?? this.training?.floor ?? 0) || Boolean(this.ai?.drill?.finished) || Boolean(this.puzzle && !this.puzzle.pendingWrong);
     const resign = this.root.querySelector<HTMLButtonElement>(".resign-button")!;
     resign.hidden = !this.ai || Boolean(this.ai.drill);
     resign.disabled = this.game.isGameOver || !this.aiGameStarted;
@@ -1006,7 +1022,14 @@ export class Board {
       ? this.puzzle.finished || this.puzzle.evaluating
       : this.ai
       ? this.ai.thinking || this.game.isGameOver || this.game.turn !== this.ai.side
-      : this.inputLocked || !this.training || (this.game.turn !== this.training.side && !this.training.offLine);
+      : this.inputLocked || !this.training || Boolean(this.whatIf) || (this.game.turn !== this.training.side && !this.training.offLine);
+    const whatIfButton = this.root.querySelector<HTMLButtonElement>(".whatif-button")!;
+    whatIfButton.setAttribute("aria-pressed", String(Boolean(this.whatIf)));
+    whatIfButton.disabled = !this.whatIf && (Boolean(this.ai || this.puzzle) || this.inputLocked);
+    const play = this.root.querySelector<HTMLButtonElement>(".whatif-play")!;
+    play.hidden = !this.whatIf;
+    play.disabled = !this.whatIf?.line.length;
+    this.root.querySelector<HTMLElement>(".board-frame")!.classList.toggle("is-what-if", Boolean(this.whatIf));
   }
 
   /** Chess.com-style trays: each player's captures beside their edge of the board, with the points lead on the side that is ahead. */
@@ -1041,14 +1064,17 @@ export class Board {
   }
 
   private handleSquareClick(square: Square): void {
+    this.clearIllegalReason();
+    this.stopWhatIfLine();
     if (this.inputLocked) return;
     if (this.puzzle?.pendingWrong) { this.rollbackPuzzleMove(); return; }
     if (this.puzzle?.finished || this.puzzle?.evaluating) return;
-    if (this.training?.offLine) {
+    const training = this.whatIf ? null : this.training; // a what-if board belongs to neither side
+    if (training?.offLine) {
       this.rollbackTrainingMistake();
       return;
     }
-    if (this.training && this.game.turn !== this.training.side) {
+    if (training && this.game.turn !== training.side) {
       this.announce("상대의 응수를 기다려 주세요.");
       return;
     }
@@ -1065,24 +1091,29 @@ export class Board {
       return;
     }
     if (this.selected) {
+      const from = this.selected;
       this.clearSelection();
+      if (this.showIllegalReason(from, square)) return;
       this.renderPosition();
       this.announce("둘 수 없는 칸이에요. 초록 점이 표시된 칸을 골라 주세요.");
     }
   }
 
   private tryMove(from: Square, to: Square, promotion?: PromotionPiece): void {
+    this.clearIllegalReason();
+    this.stopWhatIfLine();
     if (this.puzzle?.pendingWrong) { this.rollbackPuzzleMove(); return; }
     if (this.game.isGameOver || this.inputLocked || this.ai?.drill?.finished || this.puzzle?.finished || this.puzzle?.evaluating) return;
-    if (this.training?.offLine) {
+    const training = this.whatIf ? null : this.training; // what-if moves are never judged against the line
+    if (training?.offLine) {
       this.rollbackTrainingMistake();
       return;
     }
-    if (this.training && this.game.turn !== this.training.side) return;
+    if (training && this.game.turn !== training.side) return;
     if (this.ai && (this.ai.thinking || this.game.turn !== this.ai.side)) return;
     const candidates = this.game.legalMovesFrom(from).filter((move) => move.to === to);
     if (!candidates.length) {
-      this.announce("그 이동은 둘 수 없어요.");
+      if (!this.showIllegalReason(from, to)) this.announce("그 이동은 둘 수 없어요.");
       return;
     }
     const requiresPromotion = candidates.some((move) => move.promotion);
@@ -1103,7 +1134,7 @@ export class Board {
     const previousOpponentMove = this.game.movesVerbose.at(-1);
     const previousFen = previousOpponentMove?.before;
     const playedUci = `${from}${to}${promotion ?? ""}`;
-    const book = Boolean(this.training && !this.training.offLine && playedUci === this.training.line.moves[this.training.index]);
+    const book = Boolean(training && !training.offLine && playedUci === training.line.moves[training.index]);
     let correctTrainingMove = false;
     let failedTrainingMove = false;
     let expectedReply: { move: string; reason: string } | null = null;
@@ -1112,8 +1143,8 @@ export class Board {
       this.announce("그 이동은 둘 수 없어요.");
       return;
     }
-    if (this.ai) this.boardCue = [];
-    const training = this.training;
+    if (this.ai || this.whatIf) this.boardCue = [];
+    if (this.whatIf) this.whatIf.line = [];
     const expectedUci = training?.line.moves[training.index];
     const path = training?.line.moves.slice(0, training.index) ?? [];
     // Off-step lesson moves: another tree child is judged at once, anything else waits for the engine loss.
@@ -1153,6 +1184,111 @@ export class Board {
     if (training && lessonJudgement === "alternative") this.showLessonVerdict(training, "alternative", from, to, move.san, beforeFen, path, playedUci);
     else if (training && lessonJudgement === "pending") void this.judgeOutsideTree(training, generation, analysis, from, to, move.san, beforeFen, path, playedUci);
     if (this.ai) void this.saveAiGame();
+  }
+
+  private coachSnapshot(): CoachSnapshot {
+    const panel = this.root.querySelector<HTMLElement>(".review-coach")!;
+    return { hidden: panel.hidden, state: panel.dataset.state ?? "info", html: panel.innerHTML };
+  }
+
+  private restoreCoach(saved: CoachSnapshot): void {
+    const panel = this.root.querySelector<HTMLElement>(".review-coach")!;
+    panel.hidden = saved.hidden;
+    panel.dataset.state = saved.state;
+    panel.innerHTML = saved.html;
+  }
+
+  /** A move the rules forbid because of my own king: says why and draws the attack that forbids it. */
+  private showIllegalReason(from: Square, to: Square): boolean {
+    const reason = illegalReason(this.game.fen, from, to);
+    if (!reason) return false;
+    this.coachBeforeIllegal = this.coachSnapshot();
+    this.boardCue = [...this.boardCue, { kind: "pin", from: reason.from, to: reason.to }];
+    this.showCoachFeedback("wrong", "둘 수 없는 수예요", reason.text);
+    this.renderPosition();
+    this.announce(reason.text);
+    return true;
+  }
+
+  private clearIllegalReason(): void {
+    const coach = this.coachBeforeIllegal;
+    this.coachBeforeIllegal = null;
+    // No red line left means something newer took the board and the coach over.
+    if (!coach || !this.boardCue.some((cue) => cue.kind === "pin")) return;
+    this.boardCue = this.boardCue.filter((cue) => cue.kind !== "pin");
+    this.restoreCoach(coach);
+    this.renderPosition();
+  }
+
+  private enterWhatIf(): void {
+    if (this.ai || this.puzzle || this.inputLocked) return;
+    this.clearIllegalReason();
+    this.cancelScheduledOpponentMove(true); // a pending opponent move is played after coming back
+    this.whatIf = { ply: this.game.history.length, training: this.training, cue: this.boardCue, coach: this.coachSnapshot(), verdict: this.moveVerdict, loss: this.root.querySelector<HTMLElement>(".eval-loss")!.textContent ?? "", line: [], timer: null };
+    this.boardCue = [];
+    this.clearSelection();
+    this.showCoachFeedback("info", "만약에", WHAT_IF_COPY);
+    this.renderPosition();
+    this.announce("만약에 모드예요. 양쪽 말을 마음대로 둘 수 있어요.");
+  }
+
+  /** Back to the position, marks and coach message the what-if started from; progress and review records were never touched. */
+  private leaveWhatIf(): void {
+    const whatIf = this.whatIf;
+    if (!whatIf) return;
+    this.stopWhatIfLine();
+    this.whatIf = null;
+    this.analysisGeneration += 1;
+    this.pendingAnalysis = null;
+    this.analysisEngine?.stop();
+    for (let extra = this.game.history.length - whatIf.ply; extra > 0; extra -= 1) this.game.undo();
+    this.boardCue = whatIf.cue;
+    this.coachBeforeIllegal = null;
+    this.restoreCoach(whatIf.coach);
+    this.moveVerdict = whatIf.verdict && { ...whatIf.verdict, generation: this.analysisGeneration };
+    this.clearSelection();
+    this.renderPosition();
+    this.root.querySelector<HTMLElement>(".eval-loss")!.textContent = whatIf.loss;
+    const training = this.training;
+    if (training && !training.offLine && this.game.turn !== training.side) this.scheduleOpeningOpponentResponse();
+    this.announce("원래 자리로 돌아왔어요.");
+  }
+
+  /** Arrow and name for the next move of the engine's line (the answer to the move just tried); the play button plays it out. */
+  private showWhatIfNext(): void {
+    const next = this.whatIf?.line[0];
+    const from = next?.slice(0, 2) as Square, to = next?.slice(2, 4) as Square;
+    const san = next && new ChessGame(this.game.fen).move(from, to, next[4] as PromotionPiece | undefined)?.san;
+    // An answer that arrives while an illegal-move reason is up goes under it: the reason stays until the next board click.
+    const pin = this.boardCue.filter((cue) => cue.kind === "pin");
+    const reason = pin.length && this.coachBeforeIllegal ? this.coachSnapshot() : null;
+    this.boardCue = [...(san ? [{ kind: "refutation" as const, from, to }] : []), ...pin];
+    this.showCoachFeedback("info", "만약에", san ? `최선의 응수: ${san}` : this.game.outcome || WHAT_IF_COPY);
+    if (reason) { this.coachBeforeIllegal = this.coachSnapshot(); this.restoreCoach(reason); }
+  }
+
+  private stopWhatIfLine(): void {
+    if (this.whatIf && this.whatIf.timer !== null) { window.clearTimeout(this.whatIf.timer); this.whatIf.timer = null; }
+  }
+
+  /** Plays the engine's line on the board, one move every 0.7s, so the punishment is seen instead of read. */
+  private playWhatIfLine(left: number): void {
+    const whatIf = this.whatIf;
+    this.stopWhatIfLine();
+    const uci = whatIf?.line.shift();
+    if (!whatIf || !uci) return;
+    const from = uci.slice(0, 2) as Square;
+    const to = uci.slice(2, 4) as Square;
+    const sourceRect = this.capturePieceRect(from);
+    const rookMove = this.game.castlingRookMove(from, to);
+    const rookSourceRect = rookMove ? this.capturePieceRect(rookMove.from) : null;
+    if (!this.game.move(from, to, uci[4] as PromotionPiece | undefined)) whatIf.line = [];
+    this.showWhatIfNext();
+    this.clearSelection();
+    this.renderPosition();
+    this.animatePieceMove(to, sourceRect);
+    if (rookMove) this.animatePieceMove(rookMove.to, rookSourceRect);
+    if (left > 1 && whatIf.line.length) whatIf.timer = window.setTimeout(() => this.playWhatIfLine(left - 1), 700);
   }
 
   /** Existing wrong-move flow: keep the move, show the recommendation, then the engine's refutation. */
@@ -1926,7 +2062,7 @@ export class Board {
   }
 
   private boardCueSvg(shownFiles: string[], shownRanks: number[]): string {
-    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation" || cue.kind === "hint" || cue.kind === "plan");
+    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation" || cue.kind === "hint" || cue.kind === "plan" || cue.kind === "pin");
     if (!arrowCues.length) return "";
     const defs: string[] = [];
     const arrows = arrowCues.map((cue, index) => {
@@ -1957,9 +2093,9 @@ export class Board {
       const rightY = baseY - normalY * wing;
       const gradientId = `coach-mint-gradient-${index}`;
       const path = `M${startX.toFixed(3)} ${startY.toFixed(3)} L${shaftEndX.toFixed(3)} ${shaftEndY.toFixed(3)}`;
-      const [pale, deep] = cue.kind === "plan" ? ["#b9d8ff", "#3f8cf0"] : ["#a2f2e4", "#25cbb2"]; // a plan is blue, a hint mint
+      const [pale, deep] = cue.kind === "plan" ? ["#b9d8ff", "#3f8cf0"] : cue.kind === "pin" ? ["#ffc2bd", "#e5484d"] : ["#a2f2e4", "#25cbb2"]; // a plan is blue, a forbidding attack red, a hint mint
       defs.push(`<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${startX}" y1="${startY}" x2="${tipX}" y2="${tipY}"><stop offset="0%" stop-color="${pale}" stop-opacity="0.55"/><stop offset="100%" stop-color="${deep}" stop-opacity="0.98"/></linearGradient>`);
-      return `<g class="coach-mint-arrow${cue.kind === "plan" ? " is-plan" : ""}"><path class="coach-mint-arrow-glow" d="${path}"/><path class="coach-mint-arrow-shaft" d="${path}" stroke="url(#${gradientId})"/><path class="coach-mint-arrow-head" d="M${tipX.toFixed(3)} ${tipY.toFixed(3)} L${leftX.toFixed(3)} ${leftY.toFixed(3)} Q${baseX.toFixed(3)} ${baseY.toFixed(3)} ${rightX.toFixed(3)} ${rightY.toFixed(3)} Z" fill="url(#${gradientId})"/></g>`;
+      return `<g class="coach-mint-arrow${cue.kind === "plan" || cue.kind === "pin" ? ` is-${cue.kind}` : ""}"><path class="coach-mint-arrow-glow" d="${path}"/><path class="coach-mint-arrow-shaft" d="${path}" stroke="url(#${gradientId})"/><path class="coach-mint-arrow-head" d="M${tipX.toFixed(3)} ${tipY.toFixed(3)} L${leftX.toFixed(3)} ${leftY.toFixed(3)} Q${baseX.toFixed(3)} ${baseY.toFixed(3)} ${rightX.toFixed(3)} ${rightY.toFixed(3)} Z" fill="url(#${gradientId})"/></g>`;
     }).join("");
     return `<svg class="board-annotation" viewBox="0 0 8 8" aria-hidden="true"><defs>${defs.join("")}</defs>${arrows}</svg>`;
   }
@@ -1967,6 +2103,7 @@ export class Board {
   private rollbackTrainingMistake(): void {
     const training = this.training;
     if (!training?.offLine) return;
+    this.leaveWhatIf(); // "내 차례로 되돌리기" pressed mid what-if: first back to the lesson's own position
     this.cancelScheduledOpponentMove(true);
     this.analysisGeneration += 1;
     this.pendingAnalysis = null;
@@ -2393,8 +2530,7 @@ export class Board {
     this.ai = { side, difficulty, thinking: false, openingId: "", lineId: "", startPly: resume?.startPly ?? 0, gameId: resume?.id ?? crypto.randomUUID() };
     this.botEngine ??= new EngineClient();
     this.analysisEngine ??= new EngineClient();
-    this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
-    this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
+    this.clearEvaluation();
     this.root.querySelector<HTMLElement>(".review-coach")!.hidden = true;
     this.aiMessage(resume ? "저장된 대국을 이어서 둬요." : "처음부터 AI와 대국해요."); this.announce(resume ? "저장된 대국을 이어서 둬요." : "새 AI 대국을 시작했어요.");
     this.renderPosition();
@@ -2459,23 +2595,70 @@ export class Board {
     }
   }
 
-  /** Fills the move-evaluation panel and resolves to the move's loss (undefined when superseded or failed). */
+  /** The one icon in a square's corner, and its name for the square's label. */
+  private cornerIcon(square: Square, piece: Piece | null): { html: string; label: string } {
+    const marker = this.boardCue.find((cue) => cue.to === square && MARKER_ICONS[cue.kind]);
+    const verdict = this.moveVerdict?.square === square && piece?.color === this.moveVerdict.color ? this.moveVerdict : null;
+    // The engine's class takes over the lesson's ✓, and its ✗ when the engine also calls the move bad;
+    // the retry and book markers, and a ✗ on a move the engine likes, are the lesson's own verdict and stay.
+    if (verdict && (!marker || marker.kind === "correct" || (marker.kind === "wrong" && verdict.bad))) return { html: verdict.html, label: `, ${verdict.label}` };
+    // Outside puzzles every ✓ and ✗ sits on a move the engine is grading. Drawn at once it only flashes before the icon, so it waits for the verdict.
+    if (!marker || (!this.puzzle && !verdict && (marker.kind === "correct" || marker.kind === "wrong"))) return { html: "", label: "" };
+    return { html: `<span class="square-feedback-marker" aria-hidden="true">${MARKER_ICONS[marker.kind]}</span>`, label: "" };
+  }
+
+  /** Puts a fresh verdict into its square in place: replacing the square, as renderPosition does, would cut the piece's slide short. */
+  private drawVerdict(): void {
+    const square = this.moveVerdict?.square;
+    const cell = square && this.boardElement.querySelector<HTMLElement>(`.board-square[data-square="${square}"]`);
+    if (!cell) return;
+    const piece = this.game.board[8 - Number(square[1])][square.charCodeAt(0) - 97];
+    const corner = this.cornerIcon(square, piece);
+    cell.querySelector(".square-feedback-marker, .as-badge")?.remove();
+    cell.insertAdjacentHTML("beforeend", corner.html);
+    cell.setAttribute("aria-label", `${square}, ${pieceName(piece)}${corner.label}`);
+    this.cellKey = ""; // the square now differs from cellHtml
+  }
+
+  /** One position's evaluation for a verdict, from the cache when it is there. */
+  private async evaluate(fen: string, multiPV: number): Promise<SearchResult> {
+    const config: SearchOptions = { depth: 9, multiPV };
+    const cached = getCachedEvaluation(fen, config);
+    if (cached) return cached;
+    // Created here, inside the caller's try, so a Worker constructor failure becomes a failed evaluation.
+    const result = await (this.analysisEngine ??= new EngineClient()).search(fen, config);
+    // A stopped search returns shallow lines; caching them would reuse a wrong evaluation.
+    if ((result.lines[0]?.depth ?? 0) >= (config.depth ?? 0)) cacheEvaluation(fen, config, result);
+    return result;
+  }
+
+  /** While I think, evaluates what the lesson move's verdict will need, so its icon is there the moment the piece lands. */
+  private warmVerdict(): void {
+    const training = this.training;
+    const fen = this.game.fen;
+    if (!training || this.whatIf || training.offLine || this.game.isGameOver || this.game.turn !== training.side || fen === this.warmedFen) return;
+    this.warmedFen = fen;
+    const expected = training.line.moves[training.index];
+    const previous = this.game.movesVerbose.at(-1)?.before;
+    // shortcut: a move made before these finish searches its position again; share in-flight searches if that delay shows.
+    void (async () => {
+      await this.evaluate(fen, 3);
+      if (previous) await this.evaluate(previous, 1);
+      if (expected) await this.evaluate(this.getAfterFen({ beforeFen: fen, move: expected, book: true }), 1);
+    })().catch(() => undefined); // a verdict that cannot be prepared is simply computed, and reported, when the move is made
+  }
+
+  private clearEvaluation(): void {
+    this.moveVerdict = null;
+    this.root.querySelector<HTMLElement>(".eval-loss")!.textContent = "";
+  }
+
+  /** Puts the engine's class on the moved piece's square and the loss under the board; resolves to the loss (undefined when superseded or failed). */
   private async analyzeMove(request: NonNullable<Board["pendingAnalysis"]>): Promise<number | undefined> {
     const sequence = ++this.analysisGeneration;
-    const output = this.root.querySelector<HTMLElement>(".move-evaluation")!;
-    const detail = this.root.querySelector<HTMLElement>(".evaluation-detail")!;
-    output.textContent = "수를 분석하는 중…";
-    const options: SearchOptions = { depth: 9, multiPV: 3 };
-    const fetch = async (fen: string, multiPV = 3): Promise<SearchResult> => {
-      const config = { ...options, multiPV };
-      const cached = getCachedEvaluation(fen, config);
-      if (cached) return cached;
-      // Created here, inside the try below, so a Worker constructor failure becomes "수 분류를 계산하지 못했습니다".
-      const result = await (this.analysisEngine ??= new EngineClient()).search(fen, config);
-      // A stopped search returns shallow lines; caching them would reuse a wrong evaluation.
-      if ((result.lines[0]?.depth ?? 0) >= (config.depth ?? 0)) cacheEvaluation(fen, config, result);
-      return result;
-    };
+    const detail = this.root.querySelector<HTMLElement>(".eval-loss")!;
+    this.clearEvaluation();
+    const fetch = (fen: string, multiPV = 3) => this.evaluate(fen, multiPV);
     const score = (line: EngineLine, invert = false): Score => ({ type: line.scoreType, value: invert ? -line.score : line.score });
     try {
       const before = await fetch(request.beforeFen);
@@ -2503,13 +2686,28 @@ export class Board {
         candidates: before.lines.map((line) => ({ move: line.moves[0], score: score(line) })),
         book: request.book,
       });
-      output.replaceChildren(...evaluationBadges(classification));
-      detail.textContent = classification.loss >= 0.01 ? `평가 손실 약 ${(classification.loss * 100).toFixed(1)}%` : "";
+      // A book move the engine dislikes at this depth is still the lesson's move: show the book, not a question mark.
+      const liked = CLASS_INFO[classification.primary].tone === "good" || CLASS_INFO[classification.primary].tone === "great";
+      const info = classification.book && !liked ? BOOK_INFO : CLASS_INFO[classification.primary];
+      const label = evaluationInfos(classification).map((item) => item.label).join(" · ");
+      const badge = moveBadge(info);
+      badge.title = label;
+      const to = request.move.slice(2, 4) as Square;
+      this.moveVerdict = { square: to, color: request.beforeFen.split(" ")[1] as "w" | "b", html: badge.outerHTML, label, bad: !liked && !classification.book, generation: sequence };
+      detail.textContent = classification.loss >= 0.01 ? `-${(classification.loss * 100).toFixed(1)}%` : "";
+      detail.title = "평가 손실";
+      this.drawVerdict();
+      if (this.whatIf && afterFen === this.game.fen) {
+        this.whatIf.line = [...playedPv];
+        this.showWhatIfNext();
+        // The arrow and the play button need a full render, which would cut the piece's slide short: let the slide finish first.
+        window.setTimeout(() => { if (sequence === this.analysisGeneration) this.renderPosition(); }, 240);
+      }
       return classification.loss;
     } catch (error) {
       if (sequence !== this.analysisGeneration) return undefined;
-      output.textContent = "수를 평가하지 못했어요.";
-      detail.textContent = "잠시 뒤 다시 시도해 주세요.";
+      detail.textContent = "평가 실패";
+      detail.title = "수를 평가하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
       return undefined;
     }
   }
@@ -2610,10 +2808,7 @@ export class Board {
     this.showDrillActions(false, false);
     if (this.puzzle) {
       this.root.querySelector<HTMLElement>(".review-coach")!.hidden = true;
-      if (this.puzzle.pack) { // pack puzzles replaced the engine wording; restore it for the next mode
-        this.root.querySelector<HTMLElement>(".move-evaluation")!.textContent = "수를 두면 평가가 나와요.";
-        this.root.querySelector<HTMLElement>(".evaluation-detail")!.textContent = "";
-      }
+      this.clearEvaluation();
       this.puzzle = null;
       this.showPuzzleActions({ reveal: false, next: false, retry: false });
     }

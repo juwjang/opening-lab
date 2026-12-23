@@ -7,8 +7,9 @@ import b from "../openings/data/b-openings.json";
 import c from "../openings/data/c-openings.json";
 import d from "../openings/data/d-openings.json";
 import e from "../openings/data/e-openings.json";
-import { buildCourse, findStep, GOOD_MOVE_LOSS, judgeLessonMove, keepReviewRecord, lessonReviewCounts, lessonVerdictCopy } from "./course";
+import { type MoveFixes, buildCourse, findStep, GOOD_MOVE_LOSS, judgeLessonMove, keepReviewRecord, lessonReviewCounts, lessonVerdictCopy } from "./course";
 import { buildTree, familyKey, familyKeyOf, familyLines } from "./tree";
+import moveFixes from "./moveFixes.json";
 
 const tree = (...lines: string[][]) => buildTree(lines.map((moves) => ({ name: "N", moves })));
 const steps = (root: ReturnType<typeof tree>, side: "w" | "b" = "w") =>
@@ -73,6 +74,41 @@ describe("buildCourse", () => {
     const italianSteps = buildCourse("italiangame", "w", buildTree(familyLines(familyKeyOf(italian, cats), cats))).lessons[0].steps;
     expect(italianSteps.some((st) => st.moves.slice(0, 7).join(" ") === "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3")).toBe(true); // 4.c3
   });
+  it("skips a move the engine rates a mistake for the next named one", () => {
+    const root = tree(["w1", "b1", "w2"], ["w1", "b1", "w2"], ["w1", "b1", "w3"], ["w1", "b2", "w5"], ["w1", "b2", "w5"]);
+    const fixed = buildCourse("k", "w", root, { "w1 b1": { avoid: ["w2"], best: "w9" } }).lessons.flatMap((l) => l.steps);
+    expect(fixed.map((x) => x.moves)).toEqual([["w1", "b1", "w3"], ["w1", "b2", "w5"]]);
+  });
+  it("teaches the engine's move and stops when every named move is a mistake", () => {
+    const root = buildTree([
+      { name: "Fam", moves: ["w1", "b1"] }, { name: "Fam: Bad Gambit", moves: ["w1", "b1", "w2", "b2", "w3"] },
+      { name: "Fam: Other", moves: ["w1", "b0", "w2"] },
+    ]);
+    const fixed = buildCourse("k", "w", root, { "w1 b1": { avoid: ["w2"], best: "w9" } }).lessons.flatMap((l) => l.steps);
+    expect(fixed.map((x) => x.moves)).toEqual([["w1", "b1", "w9"], ["w1", "b0", "w2"]]);
+    expect(fixed[0].openingName).toBe("Fam"); // the position's own name, not the gambit it no longer plays
+  });
+  it("keeps a losing move that most lines of the family play", () => {
+    const root = tree(["w1", "b1", "w2"], ["w1", "b2", "w2"], ["w0", "b1", "w1"]); // w0: a transposition into the family
+    const fixed = buildCourse("k", "w", root, { "": { avoid: ["w1"], best: "w9" } }).lessons.flatMap((l) => l.steps);
+    expect(fixed.map((x) => x.moves)).toEqual([["w1", "b1", "w2"], ["w1", "b2", "w2"]]);
+  });
+  it("real catalog: the Sicilian as Black no longer answers 3.g3 with the Kotov Gambit", () => {
+    const lichess = buildLichessCatalog([...a, ...b, ...c, ...d, ...e]);
+    const cats = { curated: catalog.openings, lichess, saved: [] };
+    const all = buildCourse("siciliandefense", "b", buildTree(familyLines("siciliandefense", cats))).lessons.flatMap((l) => l.steps);
+    const g3 = all.filter((st) => st.moves.slice(0, 5).join(" ") === "e2e4 c7c5 g1f3 d7d6 g2g3");
+    expect(g3.length).toBeGreaterThan(0);
+    expect(g3.every((st) => st.moves[5] !== "b7b5")).toBe(true);
+  });
+  it("generated fixes hold legal moves", () => {
+    for (const [path, fix] of Object.entries(moveFixes as MoveFixes)) {
+      for (const uci of [...fix.avoid, fix.best]) {
+        const chess = new Chess();
+        for (const m of [...(path ? path.split(" ") : []), uci]) chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+      }
+    }
+  });
   it("splits 10 steps per lesson", () => {
     const lines = Array.from({ length: 25 }, (_, i) => ["w1", `b${i}`, "w2"]);
     const lessons = buildCourse("k", "w", tree(...lines)).lessons;
@@ -126,6 +162,16 @@ describe("judgeLessonMove", () => {
   });
 });
 
+
+describe("judgeLessonMove with fixes", () => {
+  it("a named move the lessons skip is judged by its loss, not called theory", () => {
+    const root = tree(["w1", "b1", "w2"], ["w1", "b1", "w3"]);
+    const fixes = { "w1 b1": { avoid: ["w2"], best: "w3" } };
+    expect(judgeLessonMove(root, ["w1", "b1"], "w3", "w2", undefined, fixes)).toBe("mistake");
+    expect(judgeLessonMove(root, ["w1", "b1"], "w3", "w2", 0.2, fixes)).toBe("mistake");
+    expect(judgeLessonMove(root, ["w1", "b1"], "w2", "w3", undefined, fixes)).toBe("alternative");
+  });
+});
 
 describe("lessonVerdictCopy", () => {
   it("uses the spec wording for another theory move", () => {

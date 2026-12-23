@@ -1,28 +1,48 @@
 import type { TrainingSide } from "../openings/catalog";
 import { nodeAt, type TreeNode } from "./tree";
+import generatedFixes from "./moveFixes.json";
 
 export interface LessonStep { id: string; moves: string[]; start: number; openingName: string }
 export interface Lesson { index: number; title: string; steps: LessonStep[] }
 export interface Course { familyKey: string; side: TrainingSide; lessons: Lesson[] }
 export type LessonJudgement = "lesson" | "alternative" | "good" | "mistake";
 export const GOOD_MOVE_LOSS = 0.05;
+/** A lesson never teaches a move the engine rates a Mistake or worse (classifyMove's band). */
+export const LESSON_MOVE_MAX_LOSS = 0.10;
+/** Per position (moves so far, space-joined): tree moves that lose LESSON_MOVE_MAX_LOSS or more, and the engine's move there. Built by scripts/build-lesson-fixes.mjs. */
+export type MoveFixes = Record<string, { avoid: string[]; best: string }>;
+const moveFixes: MoveFixes = generatedFixes;
+
+/** A move most of a family's lines play is what the family is, so it stays even when it loses: the Latvian Gambit course still plays 2...f5. */
+function avoided(root: TreeNode, path: string[], child: TreeNode, fixes: MoveFixes): boolean {
+  return child.count * 2 <= root.count && Boolean(fixes[path.join(" ")]?.avoid.includes(child.move!));
+}
 
 const MOVES_PER_STEP = 3;
 const STEPS_PER_LESSON = 10;
 
-export function buildCourse(familyKey: string, side: TrainingSide, root: TreeNode): Course {
+export function buildCourse(familyKey: string, side: TrainingSide, root: TreeNode, fixes: MoveFixes = moveFixes): Course {
   const mine = side === "w" ? 0 : 1;
   const branches: { moves: string[]; name: string }[] = [];
-  const walk = (node: TreeNode, path: string[]): void => {
+  // named: the nearest position on the path with a name of its own.
+  const walk = (node: TreeNode, path: string[], named: string): void => {
+    if (node.own) named = node.name;
     if (node.children.length === 0) {
       if (path.length > 0) branches.push({ moves: path, name: node.name });
       return;
     }
-    // My turn: the most common child on a curated line, else the most common child (children are sorted by count).
-    const next = path.length % 2 === mine ? [node.children.find((c) => c.preferred) ?? node.children[0]] : node.children;
-    for (const child of next) walk(child, [...path, child.move!]);
+    if (path.length % 2 !== mine) {
+      for (const child of node.children) walk(child, [...path, child.move!], named);
+      return;
+    }
+    // My turn: the most common sound child on a curated line, else the most common sound child (children are sorted by count).
+    const sound = node.children.filter((c) => !avoided(root, path, c, fixes));
+    const child = sound.find((c) => c.preferred) ?? sound[0];
+    if (child) walk(child, [...path, child.move!], named);
+    // Every named move here is a mistake: teach the engine's move and stop, since no named line follows it.
+    else branches.push({ moves: [...path, fixes[path.join(" ")].best], name: named || node.name });
   };
-  walk(root, []);
+  walk(root, [], "");
 
   const covered = new Set<string>();
   const steps: LessonStep[] = [];
@@ -74,9 +94,10 @@ export function lessonReviewCounts(course: Course, queue: ReviewRef[]): number[]
   return course.lessons.map((lesson) => lesson.steps.filter((step) => due.has(step.id)).length);
 }
 
-export function judgeLessonMove(root: TreeNode, path: string[], expected: string, uci: string, loss?: number): LessonJudgement {
+export function judgeLessonMove(root: TreeNode, path: string[], expected: string, uci: string, loss?: number, fixes: MoveFixes = moveFixes): LessonJudgement {
   if (uci === expected) return "lesson";
-  if (nodeAt(root, path)?.children.some((c) => c.move === uci)) return "alternative";
+  // A named move the lessons skip as a mistake is left to the engine, so it is not praised as theory.
+  if (nodeAt(root, path)?.children.some((c) => c.move === uci && !avoided(root, path, c, fixes))) return "alternative";
   if (loss !== undefined && loss < GOOD_MOVE_LOSS) return "good";
   return "mistake";
 }

@@ -3,8 +3,8 @@ import { normalizeSearchText } from "../openings/ranking";
 
 /** curated: the line comes from an app-curated opening of a Lichess family. */
 export interface FamilyLine { name: string; moves: string[]; curated?: boolean }
-/** preferred: at least one curated line passes through this node. */
-export interface TreeNode { move: string | null; count: number; name: string; children: TreeNode[]; preferred?: boolean }
+/** preferred: at least one curated line passes through this node. own: a line ends here, so `name` is this position's own name and not a longer line's. */
+export interface TreeNode { move: string | null; count: number; name: string; children: TreeNode[]; preferred?: boolean; own?: boolean }
 export interface Catalogs { curated: Opening[]; lichess: Opening[]; saved: Opening[] }
 
 export function familyKey(name: string): string {
@@ -114,6 +114,7 @@ export function buildTree(lines: FamilyLine[]): TreeNode {
     node.children.forEach(finish);
     const ends = endNames.get(node);
     node.name = ends ? [...ends].sort()[0] : node.children[0]?.name ?? "";
+    if (ends) node.own = true;
   };
   finish(root);
   return root;
