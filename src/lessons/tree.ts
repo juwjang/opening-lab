@@ -59,6 +59,29 @@ export function familyKeyOf(opening: Opening, catalogs: Catalogs): string {
   return result;
 }
 
+/** stub: a one-opening family whose line only continues in other families, e.g. "Queen's Gambit" (1.d4 d5 2.c4) before Accepted and Declined. */
+export interface Family { key: string; label: string; opening: Opening; size: number; stub?: boolean }
+
+/** One entry per lesson family, since every variation of a family shares one course. The first opening of a family names it; pass them in display order. A curated opening wins over Lichess ones. */
+export function groupFamilies(openings: Opening[], catalogs: Catalogs): Map<string, Family> {
+  const curated = new Set(catalogs.curated.map((o) => o.openingId));
+  const families = new Map<string, Family>();
+  for (const opening of [...openings.filter((o) => curated.has(o.openingId)), ...openings.filter((o) => !curated.has(o.openingId))]) {
+    const key = familyKeyOf(opening, catalogs);
+    const family = families.get(key);
+    if (family) family.size += 1;
+    // Lichess names are "Family: Variation, ..."; a saved game keeps its own name whole.
+    else families.set(key, { key, label: key.startsWith("pgn:") ? opening.name : opening.name.split(/[:;,]/u, 1)[0].trim(), opening, size: 1 });
+  }
+  const lines = catalogs.lichess.map((o) => o.lines[0].moves.join(" "));
+  for (const family of families.values()) {
+    if (family.size > 1 || family.key.includes(":")) continue; // "pgn:" and "curated:" keys are not Lichess families
+    const start = `${family.opening.lines[0].moves.join(" ")} `;
+    family.stub = lines.some((line) => line.startsWith(start));
+  }
+  return families;
+}
+
 export function familyLines(key: string, catalogs: Catalogs): FamilyLine[] {
   const toLines = (o: Opening) => o.lines.map((l) => ({ name: o.name, moves: l.moves }));
   if (key.startsWith("pgn:") || key.startsWith("curated:")) {

@@ -78,6 +78,8 @@ describe("buildCourse", () => {
     const lessons = buildCourse("k", "w", tree(...lines)).lessons;
     expect(lessons.map((l) => l.steps.length)).toEqual([10, 10, 5]);
     expect(lessons[0].title).toBe("레슨 1 · N");
+    const named = buildCourse("k", "w", buildTree([{ name: "Sicilian Defense: Dragon Variation, Yugoslav Attack", moves: ["w1", "b1", "w2"] }])).lessons;
+    expect(named[0].title).toBe("레슨 1 · Dragon Variation"); // the family is already chosen, so only the variation is shown
     expect(lessons[2].index).toBe(2);
   });
   it("uses step:<start>:<moves joined by commas> ids", () => {

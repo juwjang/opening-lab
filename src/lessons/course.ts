@@ -45,7 +45,9 @@ export function buildCourse(familyKey: string, side: TrainingSide, root: TreeNod
   for (let i = 0; i < steps.length; i += STEPS_PER_LESSON) {
     const chunk = steps.slice(i, i + STEPS_PER_LESSON);
     const index = lessons.length;
-    lessons.push({ index, title: `레슨 ${index + 1} · ${chunk[0].openingName}`, steps: chunk });
+    // The family is already chosen, so a lesson is named by its variation alone: "Sicilian Defense: Dragon Variation, Yugoslav Attack" → "Dragon Variation".
+    const name = chunk[0].openingName;
+    lessons.push({ index, title: `레슨 ${index + 1} · ${name.split(":")[1]?.split(",")[0].trim() || name}`, steps: chunk });
   }
   return { familyKey, side, lessons };
 }

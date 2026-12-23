@@ -22,7 +22,7 @@ import { reviewContextText, reviewReason } from "../progress/reviewContext";
 import { matchesOpeningQuery, sortOpenings, type OpeningSort } from "../openings/ranking";
 import { findNextOpeningLine, type OpeningContinuation } from "../openings/continuation";
 import { rewindTraining } from "../training/rewind";
-import { buildTree, familyKeyOf, familyLines, nodeAt, type Catalogs, type TreeNode } from "../lessons/tree";
+import { buildTree, familyKeyOf, familyLines, groupFamilies, nodeAt, type Catalogs, type TreeNode } from "../lessons/tree";
 import { explainMove, PLAN_PLIES, planText, whyMove, type MovePlan } from "../lessons/whyMove";
 import { buildCourse, findStep, judgeLessonMove, keepReviewRecord, lessonReviewCounts, lessonVerdictCopy, type Course } from "../lessons/course";
 import { analyzeGame, ReviewCancelled } from "../review/analyzeGame";
@@ -190,6 +190,7 @@ export class Board {
   private nextOpeningLine: OpeningContinuation | null = null;
   private catalogs: Catalogs = { curated: catalog.openings, lichess: [], saved: [] };
   private courses = new Map<string, { familyKey: string; root: TreeNode; course: Course }>();
+  private families = groupFamilies(this.availableOpenings, this.catalogs);
   private reviewSession: { total: number; done: number } | null = null;
   /** Bumped when a review starts or is abandoned, so a pending beginNextReview read drops its result. */
   private reviewGeneration = 0;
@@ -293,7 +294,7 @@ export class Board {
     this.root.querySelector<HTMLSelectElement>("#side-select")!.addEventListener("change", () => {
       const side = this.root.querySelector<HTMLSelectElement>("#side-select")!.value as TrainingSide;
       this.stopLessonStep();
-      void this.refreshLessonList();
+      this.refreshOpeningOptions(); // lesson counts in the opening list are per colour; this also refreshes the lesson list
       if (!this.training && !this.ai && !this.puzzle) { this.boardOrientation = side; this.renderPosition(); }
       this.updateOpeningLesson(); void this.refreshProgress(); void saveSetting("side", side);
     });
@@ -434,10 +435,11 @@ export class Board {
     const select = this.root.querySelector<HTMLSelectElement>("#opening-select")!;
     const search = this.root.querySelector<HTMLInputElement>("#opening-search")!;
     const list = this.root.querySelector<HTMLElement>(".opening-list")!;
-    const pick = (id: string | undefined) => {
+    const pick = (row: HTMLElement | null | undefined) => {
+      const id = row?.dataset.id;
       if (!id) return;
       this.closeFeatureDialogs();
-      if (id === select.value) return;
+      if (row.getAttribute("aria-pressed") === "true") return; // already chosen: this opening, or in lesson mode its family
       select.value = id;
       select.dispatchEvent(new Event("change", { bubbles: true }));
     };
@@ -446,8 +448,8 @@ export class Board {
       list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "center" });
       if (matchMedia("(hover:hover)").matches) search.focus(); // a phone would cover the list with its keyboard
     });
-    list.addEventListener("click", (event) => pick((event.target as Element).closest<HTMLElement>(".opening-option")?.dataset.id));
-    search.addEventListener("keydown", (event) => { if (event.key === "Enter") pick(list.querySelector<HTMLElement>(".opening-option")?.dataset.id); });
+    list.addEventListener("click", (event) => pick((event.target as Element).closest<HTMLElement>(".opening-option")));
+    search.addEventListener("keydown", (event) => { if (event.key === "Enter") pick(list.querySelector<HTMLElement>(".opening-option")); });
     // ↑↓ walks from the search box through the list and back.
     this.root.querySelector<HTMLElement>(".opening-card")!.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -1414,7 +1416,8 @@ export class Board {
     this.root.querySelector<HTMLElement>(".lesson-field")!.hidden = !lesson;
     this.lessonPanel?.close();
     this.root.querySelector<HTMLElement>(".start-training")!.hidden = lesson;
-    void this.refreshLessonList();
+    // The opening list is per family in lesson mode. Before the catalog loads nothing is chosen, and listing then would start lessons from the built-in openings alone.
+    if (this.selectedOpening()) this.refreshOpeningOptions();
   }
 
   /** Ends a running or just-finished lesson step so no scheduled opponent move lands in the next state. */
@@ -2136,11 +2139,20 @@ export class Board {
       const option = document.createElement("option"); option.value = line.lineId; option.textContent = line.title; return option;
     }));
     select.value = opening.lines.some((line) => line.lineId === prior) ? prior : opening.lines[0].lineId;
-    this.root.querySelector<HTMLElement>(".opening-picker-name")!.textContent = opening.name;
-    this.root.querySelector<HTMLElement>(".opening-picker-meta")!.textContent = `${opening.eco} · ${opening.stage}`;
-    this.root.querySelectorAll<HTMLElement>(".opening-option").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.id === opening.openingId)));
+    const shown = this.openingLabel(opening);
+    this.root.querySelector<HTMLElement>(".opening-picker-name")!.textContent = shown.name;
+    this.root.querySelector<HTMLElement>(".opening-picker-meta")!.textContent = shown.meta;
+    this.root.querySelectorAll<HTMLElement>(".opening-option").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.key === shown.key)));
     this.updateOpeningLesson();
     void this.refreshLessonList();
+  }
+
+  /** In lesson mode an opening stands for its whole family: every variation of a family leads to the same lessons. */
+  private openingLabel(opening: Opening): { name: string; meta: string; key: string } {
+    const family = this.practiceMode === "lesson" ? this.families.get(familyKeyOf(opening, this.catalogs)) : undefined;
+    if (!family) return { name: opening.name, meta: `${opening.eco} · ${opening.stage}`, key: opening.openingId };
+    // The count is what this colour actually studies; the family's variation count is far larger and says little about it.
+    return { name: family.label, meta: `${family.opening.stage} · 레슨 ${this.courseFor(family.key, this.selectedSide()).course.lessons.length}개`, key: family.key };
   }
 
   private refreshOpeningOptions(preferredOpeningId?: string): void {
@@ -2150,7 +2162,11 @@ export class Board {
     const stage = this.root.querySelector<HTMLSelectElement>("#stage-select")!.value;
     const query = this.root.querySelector<HTMLInputElement>("#opening-search")!.value.trim();
     const order = this.root.querySelector<HTMLSelectElement>("#opening-sort")!.value as OpeningSort;
-    const matches = sortOpenings(this.availableOpenings.filter((opening) => (stage === "all" || opening.stage === stage) && matchesOpeningQuery(opening, query)), order);
+    const inStage = (opening: Opening) => stage === "all" || opening.stage === stage;
+    const hits = this.availableOpenings.filter((opening) => matchesOpeningQuery(opening, query));
+    // Lesson mode lists one row per family; a search for any variation finds its family.
+    const hitFamilies = this.practiceMode === "lesson" ? new Set(hits.map((opening) => familyKeyOf(opening, this.catalogs))) : null;
+    const matches = sortOpenings(hitFamilies ? [...this.families.values()].filter((family) => !family.stub && hitFamilies.has(family.key)).map((family) => family.opening).filter(inStage) : hits.filter(inStage), order);
     const openings = matches.slice(0, 250);
     const kept = this.availableOpenings.find((opening) => opening.openingId === current) ?? openings[0] ?? this.availableOpenings[0];
     this.root.querySelector<HTMLElement>(".opening-results")!.textContent = !matches.length ? "맞는 오프닝이 없어요." : matches.length > 250 ? "250개까지만 보여요. 검색해서 좁혀 보세요." : "";
@@ -2161,14 +2177,15 @@ export class Board {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "opening-option";
+      const shown = this.openingLabel(opening);
       button.dataset.id = opening.openingId;
-      button.setAttribute("aria-pressed", String(opening === kept));
+      button.dataset.key = shown.key;
       const name = document.createElement("span");
       name.className = "opening-option-name";
-      name.textContent = opening.name;
+      name.textContent = shown.name;
       const meta = document.createElement("span");
       meta.className = "opening-option-meta";
-      meta.textContent = `${opening.eco} · ${opening.stage}`;
+      meta.textContent = shown.meta;
       button.append(name, meta);
       return button;
     }));
@@ -2186,11 +2203,13 @@ export class Board {
       const merged = new Map([...mergeOpeningCatalog(catalog.openings, lichess), ...saved].map((opening) => [opening.openingId, opening]));
       this.availableOpenings = [...merged.values()];
       this.catalogs = { curated: catalog.openings, lichess, saved };
+      this.families = groupFamilies(sortOpenings(this.availableOpenings, "popularity"), this.catalogs);
       this.courses.clear();
       this.refreshOpeningOptions(preferredOpeningId);
     } catch {
       this.availableOpenings = [...catalog.openings];
       this.catalogs = { curated: catalog.openings, lichess: [], saved: [] };
+      this.families = groupFamilies(this.availableOpenings, this.catalogs);
       this.courses.clear();
       this.refreshOpeningOptions();
     }
@@ -2216,7 +2235,7 @@ export class Board {
         if (!this.training && !this.ai && !this.puzzle) { this.boardOrientation = side; this.renderPosition(); }
       }
       // Earlier list refreshes ran with the default side and bail out once it changes, so rebuild for the restored side.
-      void this.refreshLessonList();
+      this.refreshOpeningOptions();
       if (typeof difficulty === "string" && difficulties.some((item) => item.id === difficulty)) this.root.querySelector<HTMLSelectElement>("#difficulty-select")!.value = difficulty;
       this.updateOpeningLesson();
       await this.refreshProgress();

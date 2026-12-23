@@ -25,6 +25,41 @@ test("오프닝 선택 창에서 검색해 고르고, 좁히기만 해서는 오
   await expect(page.locator(".rank-labels span").first()).toHaveText("1"); // 흑 쪽에서 보는 보드
 });
 
+test("레슨에서는 오프닝 목록이 계열 하나씩으로 묶이고, 변형 이름으로 찾아도 그 계열이 나와요", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".opening-picker-name")).not.toHaveText("");
+  const dialog = page.locator("dialog.opening-dialog");
+  const rows = dialog.locator(".opening-option");
+  await page.locator(".opening-picker").click();
+  await expect(rows).toHaveCount(250); // 수순 연습은 변형마다 한 줄
+  await dialog.locator(".dialog-close").click();
+  await page.locator('[data-mode="lesson"]').click();
+  await page.locator(".opening-picker").click();
+  expect(await rows.count()).toBeLessThan(200);
+  await expect(rows.filter({ hasText: /Sicilian|시실리안/ })).toHaveCount(1);
+  await expect(rows.filter({ hasText: /^Queen's Gambit\b(?! (Accepted|Declined))/ })).toHaveCount(0); // 첫 두 수뿐인 계열은 빼요
+  await page.locator("#opening-search").fill("najdorf");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("시실리안 디펜스");
+  await page.locator("#opening-search").fill("루이");
+  await expect(rows.first()).toContainText(/레슨 [1-9]\d*개/); // 변형 수가 아니라 고른 색의 레슨 수
+  await rows.first().click();
+  await expect(page.locator(".opening-picker-name")).toHaveText("루이 로페즈");
+  // 레슨 수는 색마다 달라요: 목록 요약("N개 · 완료 …")과 오프닝 버튼이 같은 수를 보여요.
+  const meta = page.locator(".opening-picker-meta");
+  const summary = page.locator(".lesson-picker-summary");
+  const count = async () => (await summary.textContent())!.match(/^(\d+)개/)![1];
+  await expect(meta).toContainText(`레슨 ${await count()}개`);
+  const white = await meta.textContent();
+  await page.locator(".practice-toggles").getByRole("button", { name: "흑" }).click();
+  await expect(meta).not.toHaveText(white!);
+  await expect(meta).toContainText(`레슨 ${await count()}개`);
+  await page.locator(".practice-toggles").getByRole("button", { name: "백" }).click();
+  await expect(meta).toHaveText(white!);
+  await page.locator(".lesson-picker").click();
+  await expect(page.getByRole("option", { name: /^레슨 1 · Closed/ })).toBeVisible(); // "Ruy Lopez: Closed, ..."에서 계열 이름을 뺀 제목
+});
+
 test("흑을 고르고 새로고침해도 색 버튼과 보드 방향이 서로 맞아요", async ({ page }) => {
   await page.goto("/");
   const black = page.locator(".practice-toggles").getByRole("button", { name: "흑" });

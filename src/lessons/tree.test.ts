@@ -6,7 +6,7 @@ import b from "../openings/data/b-openings.json";
 import c from "../openings/data/c-openings.json";
 import d from "../openings/data/d-openings.json";
 import e from "../openings/data/e-openings.json";
-import { buildTree, familyKey, familyKeyOf, familyLines, nodeAt } from "./tree";
+import { buildTree, familyKey, familyKeyOf, familyLines, groupFamilies, nodeAt } from "./tree";
 
 const lichess = buildLichessCatalog([...a, ...b, ...c, ...d, ...e]);
 const curated = catalog.openings;
@@ -69,5 +69,28 @@ describe("families", () => {
     expect(familyKeyOf(fake, cats)).toBe("zedopening");
     cats.lichess.push(mk("lz2", "Zed Opening: Side", "z9z9"));
     expect(familyLines("zedopening", cats).map((l) => l.name)).toEqual(["Zed Opening: Main", "Zed Opening: Side", "Fake"]);
+  });
+});
+
+describe("groupFamilies", () => {
+  const catalogs = { curated, lichess, saved: [mk("game-1", "내 대국: 2024, 봄", "a2a3")] };
+  const families = groupFamilies([...curated, ...lichess, ...catalogs.saved], catalogs);
+  it("folds every variation of a family into one entry named after the curated opening", () => {
+    const sicilian = families.get("siciliandefense")!;
+    expect(sicilian.label).toBe("시실리안 디펜스");
+    expect(sicilian.size).toBe(lichess.filter((o) => familyKey(o.name) === "siciliandefense").length + 2); // + 시실리안 디펜스, 나이도프
+    expect(families.size).toBeLessThan(200);
+    expect([...families.values()].reduce((sum, f) => sum + f.size, 0)).toBe(curated.length + lichess.length + 1);
+  });
+  it("names a Lichess-only family by the part before the colon, and keeps a saved game's name whole", () => {
+    expect(families.get("alekhinedefense")!.label).toBe("Alekhine Defense");
+    expect(families.get("pgn:game-1")!.label).toBe("내 대국: 2024, 봄");
+  });
+  it("marks a one-opening family that only continues in other families as a stub", () => {
+    expect(families.get("queensgambit")!.stub).toBe(true); // 1.d4 d5 2.c4, continued by Accepted and Declined
+    expect(families.get("kingsgambit")!.stub).toBe(true);
+    expect(families.get("siciliandefense")!.stub).toBeFalsy();
+    expect(families.get("pgn:game-1")!.stub).toBeFalsy();
+    expect([...families.values()].filter((f) => f.stub).length).toBeLessThan(20);
   });
 });
