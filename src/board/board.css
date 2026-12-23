@@ -96,6 +96,8 @@
   opacity: 0.17;
 }
 
+.coach-mint-arrow.is-plan .coach-mint-arrow-glow { stroke: #6aa9ff; }
+
 .coach-mint-arrow-shaft {
   fill: none;
   stroke-width: 0.052;

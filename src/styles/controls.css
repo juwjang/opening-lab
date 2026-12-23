@@ -7,8 +7,15 @@
 /* move list: undo, restart and (AI games) resign share one row */
 .move-actions,.move-actions:has(.resign-button:not([hidden])){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 
-/* move review: the icon row sits under the title so it stays put while the message below changes height */
-.feedback-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+/* move review: the icon row sits right of the title so it stays put while the message below changes height */
+.feedback-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 12px}
+.feedback-card .feedback-head h2{margin:0}
+.feedback-actions{display:flex;flex-wrap:wrap;gap:6px}
+/* the verdict is icon badges (same ones as the game review); the name shows on hover */
+.feedback-card .move-evaluation{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.move-evaluation .as-badge{width:30px;height:30px;margin:0;font-size:15px}
+.as-badge .icon{width:60%;height:60%}
+.as-badge.tone-forced{background:#5b6470}
 .feedback-actions>:is(.drill-actions,.puzzle-actions):not([hidden]){display:contents}
 .feedback-actions button,.feedback-actions .hint-button{width:auto;margin-top:0}
 

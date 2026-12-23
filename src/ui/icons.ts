@@ -21,8 +21,11 @@ export const ICONS = {
   first: svg('<path d="M6 5v14M18 5l-7 7 7 7"/>'),
   prev: svg('<path d="M15 5l-7 7 7 7"/>'),
   forward: svg('<path d="M9 5l7 7-7 7"/>'),
+  book: svg('<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13"/>'),
+  thumb: svg('<g fill="currentColor" stroke="none"><rect x="2.5" y="10" width="4.5" height="10.5" rx="1"/><path d="M8.8 10.2l3.4-7.2c1.9 0 3.3 1.4 3.3 3.2v3h3.9a2.2 2.2 0 0 1 2.2 2.6l-1.2 6.9a2.2 2.2 0 0 1-2.2 1.8H8.8z"/></g>'),
   last: svg('<path d="M18 5v14M6 5l7 7-7 7"/>'),
 } as const;
+export type IconName = keyof typeof ICONS;
 
 /** Markup for a button that shows only an icon; the name is read by screen readers and shown on hover. */
 export const iconButton = (cls: string, icon: keyof typeof ICONS, label: string, attrs = ""): string =>

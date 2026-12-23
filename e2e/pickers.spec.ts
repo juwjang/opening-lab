@@ -25,6 +25,21 @@ test("오프닝 선택 창에서 검색해 고르고, 좁히기만 해서는 오
   await expect(page.locator(".rank-labels span").first()).toHaveText("1"); // 흑 쪽에서 보는 보드
 });
 
+test("흑을 고르고 새로고침해도 색 버튼과 보드 방향이 서로 맞아요", async ({ page }) => {
+  await page.goto("/");
+  const black = page.locator(".practice-toggles").getByRole("button", { name: "흑" });
+  const firstRank = page.locator(".rank-labels span").first();
+  await black.click();
+  await expect(firstRank).toHaveText("1");
+  await expect(async () => {
+    await page.reload();
+    await expect(black).toHaveAttribute("aria-pressed", "true", { timeout: 2000 }); // 색 설정 저장이 끝난 뒤의 새로고침
+  }).toPass({ timeout: 15_000 });
+  await expect(firstRank).toHaveText("1"); // 버튼이 흑이면 보드도 흑 쪽에서 봐요
+  await page.locator(".practice-toggles").getByRole("button", { name: "백" }).click();
+  await expect(firstRank).toHaveText("8");
+});
+
 test("퍼즐 창에서 주제와 난이도를 골라 시작하고, 버튼은 아이콘이어도 이름으로 찾을 수 있어요", async ({ page }) => {
   await page.goto("/");
   await page.locator('[data-dialog="puzzle-dialog"]').click();

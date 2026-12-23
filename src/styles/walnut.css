@@ -56,11 +56,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .review-context p{margin:0;font-size:14px}
 .review-context :is(.review-context-head,.review-context-title){font-size:15px;font-weight:700}
 html{scrollbar-gutter:stable}
-@media (max-width:760px){
-  .practice-layout:has(.review-context:not([hidden]))>.side-panel{display:contents}
-  .practice-layout:has(.review-context:not([hidden])) .review-context{grid-column:1;grid-row:3}
-  .practice-layout:has(.review-context:not([hidden])) .training-column{grid-row:4}
-}
 .feature-dialog::backdrop{background:rgb(16 11 7 / 78%)}
 .left-menu{background:var(--panel);border-color:var(--line)}
 .move-list li:not(.empty-moves){border-bottom-color:var(--line)}
@@ -131,6 +126,9 @@ input[type="search"],input[type="text"],input:not([type]),.training-card input,.
 .move-reasons li{font-size:14px;line-height:1.5;color:var(--text);overflow-wrap:anywhere}
 .move-reasons span{display:inline-block;min-width:2.4em;margin-right:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:12px;text-align:center;color:var(--muted)}
 .move-reasons .is-mine span{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.move-reasons .plan-link{all:unset;cursor:pointer;padding-block:2px;color:var(--accent);font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+.move-reasons .plan-link:hover,.move-reasons .plan-link[aria-pressed="true"]{text-decoration-style:solid}
+.move-reasons .plan-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 /* phone: the sticky move list would slide over the review card below it */
 @media (max-width:760px){.moves-card{position:static}}
 /* Analysis hub and PGN game analysis */

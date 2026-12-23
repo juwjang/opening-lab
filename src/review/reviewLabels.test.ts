@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PrimaryClass } from "../analysis/classifyMove";
-import { bookCount, isBadMove, arrowPoints, classCounts, CLASS_INFO, coachLine, hasFinalConsonant, isBadClass, lossText } from "./reviewLabels";
+import { bookCount, isBadMove, arrowPoints, classCounts, CLASS_INFO, coachLine, evaluationInfos, hasFinalConsonant, isBadClass, lossText } from "./reviewLabels";
 import { PRIMARY_CLASSES, type GameReview, type ReviewedMove } from "./types";
 
 const mv = (primary: PrimaryClass, over: Partial<ReviewedMove> = {}): ReviewedMove => ({
@@ -13,8 +13,8 @@ describe("CLASS_INFO", () => {
       Brilliant: { label: "최고의 수", glyph: "!!", tone: "great" },
       Great: { label: "매우 좋은 수", glyph: "!", tone: "great" },
       Best: { label: "최선 수", glyph: "★", tone: "good" },
-      Excellent: { label: "훌륭함", glyph: "✓", tone: "good" },
-      Good: { label: "좋은 수", glyph: "·", tone: "good" },
+      Excellent: { label: "훌륭함", glyph: "👍", tone: "good", icon: "thumb" },
+      Good: { label: "좋은 수", glyph: "✓", tone: "good" },
       Inaccuracy: { label: "부정확한 수", glyph: "?!", tone: "neutral" },
       Mistake: { label: "실수", glyph: "?", tone: "bad" },
       Miss: { label: "놓친 수", glyph: "✗", tone: "bad" },
@@ -108,5 +108,13 @@ describe("book moves", () => {
     expect(bookCount(review)).toBe(1);
     expect(classCounts(review).Best).toBe(0);
     expect(classCounts(review).Good).toBe(1);
+  });
+});
+
+describe("evaluationInfos", () => {
+  it("lists class, forced, book and the kept mistake in display order", () => {
+    const labels = (c: Parameters<typeof evaluationInfos>[0]) => evaluationInfos(c).map((i) => i.label);
+    expect(labels({ primary: "Good", forced: false, book: true, loss: 0 })).toEqual(["좋은 수", "책 수"]);
+    expect(labels({ primary: "Miss", forced: true, book: false, loss: 0.2, secondary: "Blunder" })).toEqual(["놓친 수", "유일한 수", "블런더"]);
   });
 });

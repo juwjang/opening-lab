@@ -12,6 +12,7 @@ import { EngineClient } from "../engine/EngineClient";
 import { chooseCandidate, difficulties } from "../engine/difficulty";
 import { exportBackup, importBackup, isUserOpening, restoreLatestSnapshot } from "../backup/backup";
 import { classifyMove, terminalScore, type Score } from "../analysis/classifyMove";
+import { evaluationBadges } from "../review/evaluationBadges";
 import { cacheEvaluation, getCachedEvaluation } from "../analysis/evaluationCache";
 import type { EngineLine, SearchOptions, SearchResult } from "../engine/EngineClient";
 import { openingFromPgn } from "../pgn/openingFromPgn";
@@ -22,7 +23,7 @@ import { matchesOpeningQuery, sortOpenings, type OpeningSort } from "../openings
 import { findNextOpeningLine, type OpeningContinuation } from "../openings/continuation";
 import { rewindTraining } from "../training/rewind";
 import { buildTree, familyKeyOf, familyLines, nodeAt, type Catalogs, type TreeNode } from "../lessons/tree";
-import { whyMove } from "../lessons/whyMove";
+import { explainMove, PLAN_PLIES, planText, whyMove, type MovePlan } from "../lessons/whyMove";
 import { buildCourse, findStep, judgeLessonMove, keepReviewRecord, lessonReviewCounts, lessonVerdictCopy, type Course } from "../lessons/course";
 import { analyzeGame, ReviewCancelled } from "../review/analyzeGame";
 import { buildBookSet } from "../openings/bookMoves";
@@ -62,7 +63,7 @@ interface OpponentPlayback {
   motions: PieceMotion[];
 }
 
-type BoardCue = { kind: "wrong" | "correct" | "hint" | "refutation" | "alternative" | "good"; from: Square; to: Square };
+type BoardCue = { kind: "wrong" | "correct" | "hint" | "refutation" | "alternative" | "good" | "plan"; from: Square; to: Square };
 type CoachState = "info" | "wrong" | "correct" | "hint" | "alternative" | "good";
 interface LessonState { familyKey: string; course: Course; root: TreeNode; lessonIndex: number; stepIndex: number; mistake: boolean; review: boolean }
 
@@ -113,7 +114,8 @@ function openingLesson(opening: Opening, side: TrainingSide): string {
   return "중앙을 통제하고 나이트와 비숍을 전개한 뒤 킹을 안전하게 두는 것이 기본 목표예요. 매 수마다 상대의 위협과 내 기물의 다음 자리를 확인해요.";
 }
 
-function explainOpeningMove(opening: Opening, fen: string, uci: string): { move: string; reason: string; san: string } {
+/** `future` holds the moves that follow `uci`; `reason` is the whole explanation as text, `lead` the part before the plan. */
+function explainOpeningMove(opening: Opening, fen: string, uci: string, future: string[] = []): { move: string; reason: string; san: string; lead: string; plan: MovePlan | null } {
   const from = uci.slice(0, 2) as Square;
   const to = uci.slice(2, 4) as Square;
   const position = new ChessGame(fen);
@@ -127,14 +129,10 @@ function explainOpeningMove(opening: Opening, fen: string, uci: string): { move:
   else if (/queen.?s gambit|queensgambit|퀸즈 갬빗|퀸즈갬빗/.test(name) && uci === "c2c4") named = "퀸즈 갬빗의 시작이에요.";
   else if (/london|런던/.test(name) && uci === "c1f4") named = "비숍을 폰 사슬 밖으로 꺼내는 런던 시스템의 핵심이에요.";
   else if (/ruy.?lopez|루이로페즈/.test(name) && uci === "f1b5") named = "e5 폰의 수비를 흔드는 루이로페즈의 핵심이에요.";
-  const why = whyMove(fen, uci);
-  const generic = played?.piece === "p" && ["d", "e"].includes(to[0])
-    ? "중앙 폰으로 공간을 얻어요."
-    : played && ["n", "b"].includes(played.piece)
-      ? "기물을 활동적인 자리로 옮겨요."
-      : "다음 계획에 필요한 칸을 준비해요.";
-  const reason = named ?? why ?? generic; // one reason: the opening theme beats the move facts
-  return { move, reason, san: played?.san ?? move };
+  const { reason: why, plan } = explainMove(fen, uci, future);
+  const lead = named ?? why ?? ""; // the opening theme beats the move facts; nothing concrete means no sentence at all
+  const reason = [lead, plan ? planText(plan) : ""].filter(Boolean).join(" ");
+  return { move, reason, san: played?.san ?? move, lead, plan };
 }
 
 export class Board {
@@ -165,6 +163,9 @@ export class Board {
   private movesHtml = "";
   private capturedKey = "";
   private reasonsKey = "";
+  /** Engine continuation per line end (key: the known moves), for the plans of a line's last moves. */
+  private planLines = new Map<string, string[]>();
+  private planPending = new Set<string>();
   private mateUntil = 0;
   private mateTimer: number | null = null;
   private opponentMoveGeneration = 0;
@@ -220,6 +221,7 @@ export class Board {
             <button type="button" class="menu-entry" data-dialog="about-dialog" aria-label="정보 · 라이선스"><span class="menu-icon">${ICONS.info}</span><span class="menu-label">정보 · 라이선스</span></button>
           </nav>
           <div class="training-column">
+            <section class="panel-card review-context" role="status" hidden><p class="review-context-head"></p><p class="review-context-title"></p><p class="review-context-meta"></p><p class="review-context-reason"></p></section>
             <section class="panel-card training-card opening-practice-card">
               <div class="opening-practice-header"><h2>오프닝 수순 연습</h2><p class="progress-summary">진도를 불러오는 중…</p></div>
               <div class="practice-toggles"><div class="mode-toggle" role="group" aria-label="연습 방식"><button type="button" data-mode="lesson" aria-pressed="false">레슨</button><button type="button" data-mode="line" aria-pressed="true">수순 연습</button></div><select id="side-select" aria-label="연습할 색"><option value="w">백</option><option value="b">흑</option></select></div>
@@ -237,9 +239,8 @@ export class Board {
               <div class="board-footer"><div class="captured captured-bottom" role="img"></div><div class="turn-indicator"><span class="turn-dot"></span><span class="turn-label">백 차례</span></div></div></div>
           </div>
           <aside class="side-panel">
-            <section class="panel-card review-context" role="status" hidden><p class="review-context-head"></p><p class="review-context-title"></p><p class="review-context-meta"></p><p class="review-context-reason"></p></section>
             <section class="panel-card moves-card"><div class="panel-title"><h2>수순</h2><span class="move-count">0수</span></div><ol class="move-list" aria-label="둔 수"></ol><div class="move-actions">${iconButton("secondary-button undo-button", "undo", "한 수 무르기")}${iconButton("secondary-button reset-button", "restart", "처음부터")}${iconButton("secondary-button resign-button", "flag", "기권", "hidden")}</div></section>
-            <section class="panel-card feedback-card"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><ol class="move-reasons" aria-label="수의 이유" hidden></ol><p class="evaluation-detail"></p></section>
+            <section class="panel-card feedback-card"><div class="feedback-head"><h2>수 평가</h2><div class="feedback-actions">${iconButton("secondary-button hint-button", "bulb", "보드 힌트 보기", "disabled")}<div class="drill-actions" hidden>${iconButton("secondary-button drill-retry", "retry", "다시 시도")}${iconButton("secondary-button drill-next", "next", "다음 연습")}</div><div class="puzzle-actions" hidden>${iconButton("secondary-button puzzle-reveal", "eye", "정답 보기")}${iconButton("secondary-button puzzle-retry", "retry", "다시 풀기")}${iconButton("secondary-button puzzle-next", "next", "다음 퍼즐")}</div></div></div><p class="move-evaluation">수를 두면 평가가 나와요.</p><div class="coach-feedback review-coach" data-state="info" role="status" aria-live="polite" hidden><span class="coach-icon" aria-hidden="true">♟\uFE0E</span><div class="coach-copy-wrap"><strong class="coach-title">오프닝 연습</strong><p class="coach-copy"></p></div></div><ol class="move-reasons" aria-label="수의 이유" hidden></ol><p class="evaluation-detail"></p></section>
           </aside>
           <dialog class="feature-dialog review-dialog" aria-label="오늘 복습"><button type="button" class="dialog-close" aria-label="창 닫기">×</button></dialog>
           <dialog class="feature-dialog analysis-dialog" aria-label="분석"><button type="button" class="dialog-close" aria-label="창 닫기">×</button><section class="panel-card"><h2>분석</h2><div class="analysis-hub">
@@ -1161,13 +1162,13 @@ export class Board {
     if (training.lesson) training.lesson.mistake = true;
     const opening = this.openingFor(training);
     const expectedUci = training.line.moves[training.index];
-    const expected = opening && expectedUci ? explainOpeningMove(opening, beforeFen, expectedUci) : null;
+    const expected = opening && expectedUci ? explainOpeningMove(opening, beforeFen, expectedUci, training.line.moves.slice(training.index + 1)) : null;
     this.boardCue = [{ kind: "wrong", from, to }];
     this.showCoachFeedback(
       "wrong",
       "더 좋은 수가 있어요",
       expected
-        ? `${san}는 라인과 달라요. 보드를 누르면 되돌려요.\n추천: ${expected.move}\n${expected.reason}`
+        ? `${san}는 라인과 달라요. 보드를 누르면 되돌려요.\n추천: ${expected.move}\n${expected.reason}`.trimEnd()
         : `${san}는 라인과 달라요.\n보드를 누르면 되돌려요.`,
     );
     return expected;
@@ -1212,28 +1213,85 @@ export class Board {
     this.announce(`${copy.title}. ${copy.body} 보드를 누르면 되돌려요.`);
   }
 
+  /** The line's moves, then the lesson tree's main continuation, then (near the end) the engine's best line from there. */
+  private planMoves(training: NonNullable<Board["training"]>): string[] {
+    const moves = [...training.line.moves];
+    let node = training.lesson ? nodeAt(training.lesson.root, moves) : undefined;
+    while (node?.children.length) {
+      node = node.children.find((child) => child.preferred) ?? node.children[0];
+      moves.push(node.move!);
+    }
+    if (moves.length - training.index >= PLAN_PLIES) return moves; // every shown move already has its next three moves
+    const key = moves.join(" ");
+    const engineLine = this.planLines.get(key);
+    if (engineLine) return [...moves, ...engineLine];
+    if (!this.planPending.has(key)) {
+      this.planPending.add(key);
+      void this.fetchPlanLine(key, moves);
+    }
+    return moves;
+  }
+
+  private async fetchPlanLine(key: string, moves: string[]): Promise<void> {
+    try {
+      const end = new ChessGame();
+      for (const uci of moves) end.move(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as PromotionPiece | undefined);
+      if (end.isGameOver) return;
+      const line = (await (this.analysisEngine ??= new EngineClient()).search(end.fen, { depth: 12 })).lines[0];
+      // A stopped search returns a shallow line: drop it so a later render asks again.
+      if (!line || line.depth < 12) { this.planPending.delete(key); return; }
+      this.planLines.set(key, line.moves.slice(0, PLAN_PLIES));
+      this.renderReasons(); // the longer move list changes the key
+    } catch {
+      this.planPending.delete(key); // no engine: the explanations simply stay without an engine-backed plan
+    }
+  }
+
   /** Why each move of the running step or line was played, mine and the opponent's; stays until the next one starts. */
   private renderReasons(): void {
     const list = this.root.querySelector<HTMLOListElement>(".move-reasons")!;
     const training = this.training ?? this.completedTraining;
     const opening = training ? this.openingFor(training) : undefined;
+    const moves = training && opening ? this.planMoves(training) : [];
     // Derived from the line and the cursor, so take-backs and retries need no bookkeeping.
-    const key = training && opening ? `${training.openingId}|${training.line.lineId}|${training.side}|${training.index}` : "";
-    if (key === this.reasonsKey) return;
+    const key = training && opening ? `${training.openingId}|${training.line.lineId}|${training.side}|${training.index}|${moves.length}` : "";
+    if (key !== this.reasonsKey) this.buildReasons(list, training, opening, moves);
     this.reasonsKey = key;
+    const shown = this.boardCue.find((cue) => cue.kind === "plan");
+    list.querySelectorAll<HTMLElement>(".plan-link").forEach((link) => link.setAttribute("aria-pressed", String(link.dataset.plan === `${shown?.from}${shown?.to}`)));
+  }
+
+  private buildReasons(list: HTMLOListElement, training: Board["training"], opening: Opening | undefined, moves: string[]): void {
     list.replaceChildren();
     if (training && opening) {
       const replay = new ChessGame();
+      const board = this.game.board.flat();
       training.line.moves.slice(0, training.index).forEach((uci, i) => {
         if (i >= (training.floor ?? 0)) {
-          const { san, reason } = explainOpeningMove(opening, replay.fen, uci);
+          const { san, lead, plan } = explainOpeningMove(opening, replay.fen, uci, moves.slice(i + 1));
+          const mover = replay.turn;
           const item = document.createElement("li");
-          item.className = replay.turn === training.side ? "is-mine" : "is-opponent";
+          item.className = mover === training.side ? "is-mine" : "is-opponent";
           const who = document.createElement("span");
-          who.textContent = replay.turn === training.side ? "나" : "상대";
+          who.textContent = mover === training.side ? "나" : "상대";
           const move = document.createElement("strong");
           move.textContent = san;
-          item.append(who, move, ` ${reason}`);
+          item.append(who, move, lead ? ` ${lead}` : "");
+          // The arrow is offered only while the piece still stands where the plan starts.
+          if (plan && board.some((cell) => cell?.square === plan.from && cell.color === mover)) {
+            const show = document.createElement("button");
+            show.type = "button";
+            show.className = "plan-link";
+            show.textContent = plan.label;
+            show.title = "보드에 화살표로 보기";
+            show.dataset.plan = `${plan.from}${plan.to}`;
+            show.addEventListener("click", () => {
+              const on = this.boardCue.some((cue) => cue.kind === "plan" && cue.from === plan.from && cue.to === plan.to);
+              this.boardCue = [...this.boardCue.filter((cue) => cue.kind !== "plan"), ...(on ? [] : [{ kind: "plan" as const, from: plan.from, to: plan.to }])];
+              this.renderPosition();
+            });
+            item.append(" ", show, plan.purpose ? `: ${plan.purpose}` : ".");
+          } else if (plan) item.append(` ${planText(plan)}`);
           list.append(item);
         }
         replay.move(uci.slice(0, 2) as Square, uci.slice(2, 4) as Square, uci[4] as PromotionPiece | undefined);
@@ -1721,7 +1779,7 @@ export class Board {
       this.announce(`상대 응수 ${response.san} · 보드를 누르면 실수 전으로 돌아가요.`);
     } catch {
       if (generation !== this.opponentMoveGeneration || this.training !== training || !training.offLine) return;
-      const recommendation = expected ? `추천: ${expected.move} · ${expected.reason}\n` : "";
+      const recommendation = expected ? `추천: ${expected.move}${expected.reason ? ` · ${expected.reason}` : ""}\n` : "";
       this.showCoachFeedback("wrong", "상대 응수를 불러오지 못했어요", `${recommendation}수 평가를 확인하세요.\n보드를 누르면 되돌려요.`);
     }
   }
@@ -1865,7 +1923,7 @@ export class Board {
   }
 
   private boardCueSvg(shownFiles: string[], shownRanks: number[]): string {
-    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation" || cue.kind === "hint");
+    const arrowCues = this.boardCue.filter((cue) => cue.kind === "refutation" || cue.kind === "hint" || cue.kind === "plan");
     if (!arrowCues.length) return "";
     const defs: string[] = [];
     const arrows = arrowCues.map((cue, index) => {
@@ -1896,8 +1954,9 @@ export class Board {
       const rightY = baseY - normalY * wing;
       const gradientId = `coach-mint-gradient-${index}`;
       const path = `M${startX.toFixed(3)} ${startY.toFixed(3)} L${shaftEndX.toFixed(3)} ${shaftEndY.toFixed(3)}`;
-      defs.push(`<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${startX}" y1="${startY}" x2="${tipX}" y2="${tipY}"><stop offset="0%" stop-color="#a2f2e4" stop-opacity="0.55"/><stop offset="100%" stop-color="#25cbb2" stop-opacity="0.98"/></linearGradient>`);
-      return `<g class="coach-mint-arrow"><path class="coach-mint-arrow-glow" d="${path}"/><path class="coach-mint-arrow-shaft" d="${path}" stroke="url(#${gradientId})"/><path class="coach-mint-arrow-head" d="M${tipX.toFixed(3)} ${tipY.toFixed(3)} L${leftX.toFixed(3)} ${leftY.toFixed(3)} Q${baseX.toFixed(3)} ${baseY.toFixed(3)} ${rightX.toFixed(3)} ${rightY.toFixed(3)} Z" fill="url(#${gradientId})"/></g>`;
+      const [pale, deep] = cue.kind === "plan" ? ["#b9d8ff", "#3f8cf0"] : ["#a2f2e4", "#25cbb2"]; // a plan is blue, a hint mint
+      defs.push(`<linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${startX}" y1="${startY}" x2="${tipX}" y2="${tipY}"><stop offset="0%" stop-color="${pale}" stop-opacity="0.55"/><stop offset="100%" stop-color="${deep}" stop-opacity="0.98"/></linearGradient>`);
+      return `<g class="coach-mint-arrow${cue.kind === "plan" ? " is-plan" : ""}"><path class="coach-mint-arrow-glow" d="${path}"/><path class="coach-mint-arrow-shaft" d="${path}" stroke="url(#${gradientId})"/><path class="coach-mint-arrow-head" d="M${tipX.toFixed(3)} ${tipY.toFixed(3)} L${leftX.toFixed(3)} ${leftY.toFixed(3)} Q${baseX.toFixed(3)} ${baseY.toFixed(3)} ${rightX.toFixed(3)} ${rightY.toFixed(3)} Z" fill="url(#${gradientId})"/></g>`;
     }).join("");
     return `<svg class="board-annotation" viewBox="0 0 8 8" aria-hidden="true"><defs>${defs.join("")}</defs>${arrows}</svg>`;
   }
@@ -2151,7 +2210,11 @@ export class Board {
       this.root.querySelector<HTMLSelectElement>("#stage-select")!.value = "all";
       this.refreshOpeningOptions(typeof opening === "string" ? opening : undefined);
       this.refreshLines(typeof values.get("lineId") === "string" ? values.get("lineId") as string : undefined);
-      if (side === "w" || side === "b") this.root.querySelector<HTMLSelectElement>("#side-select")!.value = side;
+      if (side === "w" || side === "b") {
+        this.root.querySelector<HTMLSelectElement>("#side-select")!.value = side;
+        // Assigning .value fires no change event, so turn the idle board here or it stays on white under a pressed 흑 button.
+        if (!this.training && !this.ai && !this.puzzle) { this.boardOrientation = side; this.renderPosition(); }
+      }
       // Earlier list refreshes ran with the default side and bail out once it changes, so rebuild for the restored side.
       void this.refreshLessonList();
       if (typeof difficulty === "string" && difficulties.some((item) => item.id === difficulty)) this.root.querySelector<HTMLSelectElement>("#difficulty-select")!.value = difficulty;
@@ -2421,8 +2484,7 @@ export class Board {
         candidates: before.lines.map((line) => ({ move: line.moves[0], score: score(line) })),
         book: request.book,
       });
-      const label = `${classification.primary}${classification.forced ? " · Forced" : ""}`;
-      output.textContent = `${label}${classification.book ? " · Book" : ""}${classification.secondary ? ` · ${classification.secondary}` : ""}`;
+      output.replaceChildren(...evaluationBadges(classification));
       detail.textContent = classification.loss >= 0.01 ? `평가 손실 약 ${(classification.loss * 100).toFixed(1)}%` : "";
       return classification.loss;
     } catch (error) {

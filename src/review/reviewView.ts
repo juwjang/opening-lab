@@ -3,6 +3,7 @@ import { ICONS } from "../ui/icons";
 import type { SavedGame } from "../storage/db";
 import type { GameReview, ReviewedMove } from "./types";
 import { PRIMARY_CLASSES } from "./types";
+import { moveBadge } from "./evaluationBadges";
 import { BOOK_INFO, CLASS_INFO, arrowPoints, bookCount, classCounts, coachLine, isBadMove, lossText, moveInfo, type MoveInfo } from "./reviewLabels";
 import { checkmateInfo } from "../board/checkmate";
 import { markCheckmate } from "../board/mateMarks";
@@ -414,9 +415,7 @@ export class ReviewView {
   }
 
   private badge(info: MoveInfo, cls: string): HTMLElement {
-    const b = el("span", `as-badge tone-${info.tone} cls-${cls}`, info.glyph);
-    b.setAttribute("aria-hidden", "true");
-    return b;
+    return moveBadge(info, cls);
   }
 
   private reviewedAt(ply: number): ReviewedMove | undefined {
